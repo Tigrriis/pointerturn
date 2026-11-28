@@ -7,15 +7,77 @@ suite.
 The images are made by `tools/ads/make_reddit_ads.js`; don't edit the PNGs by hand. See
 [Changing them](#changing-them).
 
-## The ads
+There are two sets. Each single-image ad comes square (`-1x1`, 1080 x 1080) and tall (`-4x5`,
+1080 x 1350): upload both to the same ad where Reddit lets you, otherwise use the tall one,
+which takes up more of a phone's feed. The headline is the post title Reddit shows above the
+image; a second one is given for each ad to try against the first.
 
-Four single-image ads, each with a different reason to look, so Reddit can show which one
-works. Each comes square (`-1x1`, 1080 x 1080) and tall (`-4x5`, 1080 x 1350): upload both
-to the same ad where Reddit lets you, otherwise use the tall one, which takes up more of a
-phone's feed.
+## The free trial set: real screenshots
 
-Every ad goes to the home page with the button **Learn More**. The headline is the post title
-Reddit shows above the image; a second one is given for each to try against the first.
+Every image is a screenshot of PointerPath in BricsCAD (the home page's, from
+`website/public/screenshots`), with "30-day free trial" in its corner and "30 days free, then
+$19 per month for two seats" in its footer. The file names start `trial-`.
+
+The trial is the site's (`TRIAL_DAYS`, 30 as deployed): a new customer gives a card at the
+checkout, nothing is charged for 30 days, and cancelling before then costs nothing. The ads
+don't say a card isn't needed, because one is. If `TRIAL_DAYS` is ever cleared or changed,
+these ads stop being true: take them down or redraw them.
+
+The button: **Sign Up**, or **Learn More** if you'd rather not ask for that much in the ad.
+
+### Your own drawings (`trial-parking-1x1.png`, `trial-parking-4x5.png`)
+
+On the image: "Try it on your own drawings. Free for 30 days." A B85 car turning into a
+parking space.
+
+1. Try swept paths on your own drawings, free for 30 days. Inside BricsCAD and AutoCAD.
+2. PointerPath: swept paths inside your CAD. 30-day free trial, then $19/mo for two seats.
+
+Link: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-parking`
+
+### Pick a vehicle (`trial-drive-1x1.png`, `trial-drive-4x5.png`)
+
+On the image: "Pick a vehicle. Click where it goes." The Drive dialog, with its five vehicles.
+
+1. Pick a vehicle, click where it goes: swept paths inside your CAD. Free for 30 days.
+2. B85, B99, SRV, MRV or HRV: choose one and drive it through your drawing. 30-day free trial.
+
+Link: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-drive`
+
+### Wheels and all (`trial-outlines-1x1.png`, `trial-outlines-4x5.png`)
+
+On the image: "The vehicle along its path, wheels and all." A car's outline, with its wheels
+and axles, at three positions through a turn.
+
+1. Swept paths and clearances inside BricsCAD and AutoCAD. Try it free for 30 days.
+2. A lightweight swept path add-in for Australian civil and traffic engineers. 30-day free trial.
+
+Link: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-outlines`
+
+### Any route (`trial-any-route-1x1.png`, `trial-any-route-4x5.png`)
+
+On the image: "It follows whatever route you drive." Swept paths drawn as a yin-yang: the one
+to stop a thumb.
+
+1. We drew a yin-yang with a swept path add-in. It follows whatever route you drive.
+2. Swept paths that follow any route you drive, inside BricsCAD and AutoCAD. 30-day free trial.
+
+Link: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-any-route`
+
+### Carousel (`trial-carousel-1-hook-1x1.png` to `trial-carousel-4-any-route-1x1.png`)
+
+Four square cards, in the order of their numbers, one screenshot each: the trial, the Drive
+dialog, the vehicle's outlines, any route.
+
+Headline: Real screenshots: swept paths inside BricsCAD. 30 days free, then $19/mo for two seats.
+
+Link, on every card: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-carousel`
+
+## The first set: drawn, no trial
+
+Four single-image ads, each with a different reason to look, and a carousel. They say nothing
+of the trial, so they stay true whether or not the site is giving one. Every ad goes to the
+home page with the button **Learn More**.
 
 ### Price (`price-1x1.png`, `price-4x5.png`)
 
@@ -73,7 +135,7 @@ Link, on every card: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=
   people to run on their own.
 - **Counting what it does.** The `utm_` tags on the links show up in Plausible under Sources and
   Campaigns with nothing more to set up: `utm_content` says which ad a visitor came from, and
-  the `Signup` and `Purchase` goals say what they went on to do.
+  the `Signup`, `Trial` and `Purchase` goals say what they went on to do.
 - **Comments.** Reddit ads take comments unless they are switched off. Leaving them on suits an
   audience of engineers, who will ask what it does and doesn't do, but only if someone answers.
 
@@ -91,6 +153,8 @@ where each comes from; if one of these changes, change the ads.
 | Runs entirely inside the CAD program, no other add-in needed | The repository's README |
 | Metres or millimetres | The home page |
 | Australia, beta | `ALLOWED_COUNTRIES`, and the home page's "Beta version pricing" |
+| 30-day free trial, then $19 per month (the trial set) | `TRIAL_DAYS` (30) in `render.yaml`; the home page says "Free for 30 days, then" beside the price |
+| "PointerPath in BricsCAD" on the screenshots | The home page, which shows the same screenshots as PointerPath in BricsCAD |
 
 Left out on purpose:
 
@@ -104,7 +168,7 @@ Left out on purpose:
 |---|---|
 | Square | 1080 x 1080 (1:1) |
 | Tall | 1080 x 1350 (4:5) |
-| File | PNG, each under 200 KB |
+| File | PNG, each under 500 KB |
 | Headlines | All under 100 characters |
 
 These follow what published guides to Reddit's ad sizes agree on. They disagree with each other
@@ -117,12 +181,14 @@ word is the one that counts.
 
 The words on the images, the price and the list of ads are at the top of
 `tools/ads/make_reddit_ads.js`; the layout is `tools/ads/reddit.css`. The swept path drawing is
-the website's own (`website/src/views/partials/sweep.ejs`) and the vehicles are the dialogs'
-icons (`tools/icons/vehicles`), so a change to either shows up in the ads the next time they
-are made.
+the website's own (`website/src/views/partials/sweep.ejs`), the vehicles are the dialogs' icons
+(`tools/icons/vehicles`) and the screenshots are the home page's
+(`website/public/screenshots`), so a change to any of them shows up in the ads the next time
+they are made. How each screenshot is fitted to its space (trimmed, or shown whole) is set
+beside its name in the script.
 
-From the repo root (needs Node and Playwright, `npm i playwright`, and a connection to Google
-Fonts for Outfit and Inter):
+From the repo root (needs Node and Playwright, `npm i playwright`; the fonts are in
+`tools/ads/fonts`, so it needs no network and draws the same image every time):
 
 ```bash
 node tools/ads/make_reddit_ads.js
@@ -131,10 +197,11 @@ node tools/ads/make_reddit_ads.js
 To draw only some, or to try a change without overwriting these:
 
 ```bash
-node tools/ads/make_reddit_ads.js --only price,vehicles --out /tmp/ads
+node tools/ads/make_reddit_ads.js --only trial,price --out /tmp/ads
 ```
 
 It stops with a message if words no longer fit their place on an image (a longer headline, a
 higher price), rather than saving an image with something cut off.
 
 When the beta ends, change `PRICE` and `FINAL` in the script and the headlines above together.
+The same goes for the trial's length: `TRIAL` and the footer's "30 days free".

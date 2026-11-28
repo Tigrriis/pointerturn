@@ -3,13 +3,15 @@
 // Generate the Reddit ad images in brand/ads/reddit.
 //
 // Run from the repo root:  node tools/ads/make_reddit_ads.js   (needs Playwright: npm i playwright)
+// It needs no network: the brand's fonts are in tools/ads/fonts.
 //   --only price,vehicles   draw just the ads whose names start with these
 //   --out some/folder    write somewhere else (to try a change without touching the real ones)
 //
 // Each ad is a small web page, laid out by tools/ads/reddit.css in the brand's colours and type,
 // drawn at exactly the image's size and photographed. The swept path figure is the website's
-// (website/src/views/partials/sweep.ejs), and the vehicles are the dialogs' icons
-// (tools/icons/vehicles), so the ads show what the product and the site show.
+// (website/src/views/partials/sweep.ejs), the vehicles are the dialogs' icons
+// (tools/icons/vehicles) and the screenshots are the home page's (website/public/screenshots),
+// so the ads show what the product and the site show.
 //
 // The words on the images are below. The words that go beside them on Reddit (headline, button,
 // link) are in brand/ads/reddit/README.md. Keep the two in step, and keep both in step with
@@ -26,6 +28,7 @@ const read = (...parts) => fs.readFileSync(path.join(ROOT, ...parts), 'utf8');
 const PRICE = '$19';                       // the beta price Stripe charges, per month
 const SEATS = 'two seats';                 // LICENCE_MAX_MACHINES, as the site words it
 const FINAL = 'Final release price $39';   // PRICE_WAS, as the site words it
+const TRIAL = '30-day free trial';          // TRIAL_DAYS: the free days a new customer's subscription starts with
 const URL = 'pointerpath.app';
 const PILL = 'Beta · Australia';
 
@@ -72,14 +75,39 @@ const fleet = () => `
 ${VEHICLES.map((v) => `<div class="fleet__row">${vehicleIcon(v.icon)}<span class="fleet__name">${v.name}</span><span class="fleet__std">${v.std}</span></div>`).join('\n')}
 </div>`;
 
+// A screenshot of PointerPath in BricsCAD, from the home page. `fit` says what to do where the
+// space isn't the screenshot's shape: 'cover' fills it and trims the picture's edges (`at` is
+// the part to keep in view), 'whole' shows all of it in a card of its own shape, and a colour
+// shows all of it on a card of that colour (the picture's own background, so no edge shows).
+const SHOTS = {
+  'parking-space': { fit: 'cover', at: '50% 62%', chip: 'right' },
+  'vehicle-outlines': { fit: 'cover', at: '50% 80%', chip: 'right' },
+  'drive-dialog': { fit: 'whole', chip: 'none' },
+  'any-route': { fit: '#18191C', chip: 'right' },
+};
+const shot = (name) => {
+  const { fit, at = '50% 50%', chip } = SHOTS[name];
+  const file = path.join(ROOT, 'website', 'public', 'screenshots', `${name}.png`);
+  const png = fs.readFileSync(file);
+  const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  const kind = fit === 'cover' ? 'cover' : fit === 'whole' ? 'whole' : 'matte';
+  const style = [`--w: ${w}`, `--h-img: ${h}`, `--at: ${at}`, kind === 'matte' ? `--matte: ${fit}` : ''].filter(Boolean).join('; ');
+  return `
+<figure class="shot shot--${kind}" style="${style}">
+<img src="data:image/png;base64,${png.toString('base64')}" alt="">
+${chip === 'none' ? '' : `<figcaption class="shot__chip shot__chip--${chip}">PointerPath in BricsCAD</figcaption>`}
+</figure>`;
+};
+
 const priceFoot = `<p class="foot__price"><b>${PRICE}</b> per month for ${SEATS}</p>`;
+const trialFoot = `<p class="foot__price">30 days free, then <b>${PRICE}</b> per month for ${SEATS}</p>`;
 const finalFoot = `<p class="foot__note">Beta pricing. ${FINAL}.</p>`;
 
-function ad({ theme = 'paper', layout = '', h1 = '', sub = '', facts = [], art = '', foot = priceFoot }) {
+function ad({ theme = 'paper', layout = '', h1 = '', sub = '', facts = [], art = '', foot = priceFoot, pill = PILL, offer = false }) {
   const classes = ['ad', `ad--${theme}`, ...layout.split(' ').filter(Boolean).map((l) => `ad--${l}`)].join(' ');
   return `
 <div class="${classes}">
-<div class="top"><span class="logo">${lockup[theme]}</span><span class="pill">${PILL}</span></div>
+<div class="top"><span class="logo">${lockup[theme]}</span><span class="pill${offer ? ' pill--offer' : ''}">${pill}</span></div>
 ${h1 ? `<div class="head"><h1>${h1}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>` : ''}
 ${facts.length ? `<ul class="facts">${facts.map((f) => `<li>${f}</li>`).join('')}</ul>` : ''}
 ${art ? (art.includes('class="big"') ? art : `<div class="art">${art}</div>`) : ''}
@@ -153,15 +181,37 @@ const ADS = {
   }],
 };
 
+// The second set: the 30-day free trial, on real screenshots. Every image carries the trial in
+// its corner and the price that follows it in its footer.
+const trialAd = (shotName, theme, h1) => ({ theme, layout: 'shot', h1, art: shot(shotName), foot: trialFoot, pill: TRIAL, offer: true });
+
+Object.assign(ADS, {
+  'trial-parking': [['1x1', '4x5'], trialAd('parking-space', 'paper', 'Try it on your own drawings.<br><span class="mark">Free for 30 days.</span>')],
+  'trial-drive': [['1x1', '4x5'], trialAd('drive-dialog', 'paper', 'Pick a vehicle. <span class="mark">Click where it goes.</span>')],
+  'trial-outlines': [['1x1', '4x5'], trialAd('vehicle-outlines', 'ink', 'The vehicle along its path,<br><span class="mark">wheels and all.</span>')],
+  'trial-any-route': [['1x1', '4x5'], trialAd('any-route', 'ink', 'It follows <span class="mark">whatever route</span> you drive.')],
+
+  // The carousel: four square cards, one screenshot each.
+  'trial-carousel-1-hook': [['1x1'], trialAd('parking-space', 'ink', 'Swept paths in your CAD.<br><span class="mark">Free for 30 days.</span>')],
+  'trial-carousel-2-drive': [['1x1'], trialAd('drive-dialog', 'paper', 'Choose a vehicle, then<br><span class="mark">click where it goes.</span>')],
+  'trial-carousel-3-outlines': [['1x1'], trialAd('vehicle-outlines', 'paper', 'The vehicle along its path,<br><span class="mark">wheels and all.</span>')],
+  'trial-carousel-4-any-route': [['1x1'], trialAd('any-route', 'ink', 'Any route you drive.<br><span class="mark">Try it free for 30 days.</span>')],
+});
+
 // ---- Drawing them -----------------------------------------------------------------------
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=block';
+// The brand's fonts, from files kept beside this script rather than from Google Fonts, which
+// serves more than one build of each and so drew the lettering slightly differently from run
+// to run. See tools/ads/fonts/README.md.
+const fontFace = (family, file) => `@font-face { font-family: '${family}'; font-weight: 100 900; font-style: normal; font-display: block;
+  src: url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, 'tools', 'ads', 'fonts', file)).toString('base64')}) format('woff2'); }`;
+const FONTS = fontFace('Outfit', 'Outfit-latin.woff2') + fontFace('Inter', 'Inter-latin.woff2');
 
 function page(name, size) {
   const [, content] = ADS[name];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<link href="${FONTS}" rel="stylesheet">
+<style>${FONTS}</style>
 <style>${read('brand', 'tokens.css')}</style>
 <style>${read('tools', 'ads', 'reddit.css')}</style>
 </head>
@@ -199,6 +249,10 @@ const misfits = () => {
     const own = box(part);
     if (text.left < own.left - 16 || text.right > own.right + 16 || text.top < frame.top || text.bottom > frame.bottom) out.push(`the words in ${name(part)} don't fit it`);
   }
+  for (const pic of document.querySelectorAll('.shot')) {
+    if (!inside(box(pic), box(pic.parentElement))) out.push(`the screenshot doesn't fit its space`);
+    if (box(pic).width < 600) out.push(`the screenshot is shown too small to read (${Math.round(box(pic).width)} px wide)`);
+  }
   for (const row of document.querySelectorAll('.fleet__row, .sheet__block > div, .foot')) {
     const kids = [...row.children].map(box);
     if (kids.some((k) => !inside(k, box(row)))) out.push(`something in ${name(row)} doesn't fit it`);
@@ -223,11 +277,17 @@ async function main() {
       for (const size of ADS[name][0]) {
         const tab = await browser.newPage({ viewport: SIZES[size], deviceScaleFactor: 1 });
         await tab.setContent(page(name, size), { waitUntil: 'networkidle' });
+        // Every face must have loaded, and every character must be in one of them: a character
+        // the files lack would be drawn in whatever typeface the computer falls back to.
         const fonts = await tab.evaluate(async () => {
           await document.fonts.ready;
-          return ['600 40px Outfit', '500 20px Inter'].filter((f) => !document.fonts.check(f));
+          const out = [...document.fonts].filter((f) => f.status !== 'loaded').map((f) => `${f.family} didn't load`);
+          const latin = (c) => c <= 0xff || [0x131, 0x152, 0x153, 0x2bb, 0x2bc, 0x2c6, 0x2da, 0x2dc, 0x20ac, 0x2122, 0x2191, 0x2193, 0x2212, 0x2215].includes(c) || (c >= 0x2000 && c <= 0x206f);
+          const odd = [...new Set(document.body.innerText)].filter((ch) => !latin(ch.codePointAt(0)));
+          if (odd.length) out.push(`not in the fonts: ${odd.join(' ')}`);
+          return out;
         });
-        if (fonts.length) throw new Error(`The brand fonts didn't load (${fonts.join(', ')}): is fonts.googleapis.com reachable?`);
+        if (fonts.length) throw new Error(`${name}: ${fonts.join('; ')} (see tools/ads/fonts/README.md)`);
         const file = `${name}-${size}.png`;
         for (const p of await tab.evaluate(misfits)) problems.push(`${file}: ${p}`);
         await tab.screenshot({ path: path.join(outDir, file) });
