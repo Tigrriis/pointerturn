@@ -84,6 +84,17 @@ function createMailer(config, { fetchImpl = fetch, log = console.log } = {}) {
         lines: ['Use the link below to choose a new password. It works for one hour.', 'If you did not ask for this, ignore this email and your password stays as it is.'],
         button: { label: 'Choose a new password', url: `${base}/reset?token=${encodeURIComponent(token)}` },
       }),
+    sendTrialStarted: (to, { until }) =>
+      send({
+        to,
+        subject: 'Your PointerPath free trial has started',
+        heading: 'Your free trial has started',
+        lines: [
+          `PointerPath is free until ${until.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Hobart' })}. Your card is charged then, and each period after, unless you cancel first from "Invoices and billing" on your account page.`,
+          'Download the installer from your account, then sign in to PointerPath inside BricsCAD or AutoCAD with this email address and your password to activate it.',
+        ],
+        button: { label: 'Go to your account', url: `${base}/account` },
+      }),
     sendLicenceActive: (to) =>
       send({
         to,

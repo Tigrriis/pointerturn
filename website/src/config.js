@@ -30,6 +30,9 @@ function loadConfig(env = process.env) {
       // The final release price, in dollars, to show beside the lower beta price that Stripe
       // charges. Display only: nothing is charged from it.
       priceFull: Number.parseFloat(env.PRICE_WAS) || 0,
+      // Days a new customer's subscription is free before the first charge. 0: no trial.
+      // The card is taken at the start. Stripe allows up to 730.
+      trialDays: Math.min(Math.max(int(env.TRIAL_DAYS, 0), 0), 730),
     },
 
     resend: {

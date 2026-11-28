@@ -4,7 +4,7 @@
 <h1>Easy and accurate <span class="mark">swept paths</span> inside your CAD software.</h1>
 <p class="lead">PointerPath is a simple, lightweight vehicle swept path analysis add-in for BricsCAD and AutoCAD. Perfect for residential and small commercial civil and traffic engineering.</p>
 <div class="actions">
-<% if (!region.blocked) { %><a class="button" href="/buy">Buy a licence</a><% } %>
+<% if (!region.blocked) { %><a class="button" href="/buy"><%= trialDays ? 'Start free trial' : 'Buy a licence' %></a><% } %>
 <a class="text-link" href="#vehicles">See the vehicles</a>
 </div>
 </div>
@@ -68,11 +68,12 @@ const shots = [
 </div>
 <div class="buy__price">
 <% if (price) { %>
+<% if (trialDays) { %><p class="price__trial">Free for <%= trialDays %> days, then</p><% } %>
 <p class="price"><span class="price__amount"><%= price.amount %></span> <span class="price__unit"><% if (price.recurring) { %>per <%= price.interval %> <% } %>for <%= seats %></span></p>
 <p class="price__note"><%= [price.currency, price.tax].filter(Boolean).join(', ') %></p>
 <% if (price.full) { %><p class="price__full">Final release price <%= price.full %></p><% } %>
 <% } %>
-<a class="button button--accent" href="/buy">Buy a licence</a>
+<a class="button button--accent" href="/buy"><%= trialDays ? 'Start free trial' : 'Buy a licence' %></a>
 </div>
 </div>
 </section>

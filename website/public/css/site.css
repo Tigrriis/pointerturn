@@ -142,6 +142,8 @@ a:hover { color: #000; }
 .price__unit { font-size: 18px; font-weight: 500; }
 .price__note { font-size: 14px; color: var(--pt-graphite); }
 /* The price after the beta, named beside the price charged now. */
+.price__trial { font-size: 16px; font-weight: 600; color: var(--pt-ink); }
+.buy__price .price__trial { color: var(--pt-accent); }
 .price__full { font-size: 16px; font-weight: 500; color: var(--pt-slate); }
 .buy__price .price__full { color: var(--pt-white); margin-top: 6px; }
 

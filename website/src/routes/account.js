@@ -9,16 +9,26 @@ module.exports = function account({ config, stripe, licences, billing, downloads
   router.get('/account', requireLogin, async (req, res) => {
     const licence = await licences.latestLicence(req.user.id);
     const usable = Boolean(licence && licences.USABLE.includes(licence.status));
+    // In a free trial: nothing has been charged yet.
+    const trialing = Boolean(usable && licence.trial_end && licence.trial_end > new Date());
     if (req.query.purchased === '1' && usable) {
-      res.locals.pageEvent = 'Purchase';
-      // What the sale was worth, for the Reddit pixel. The licence's number lets Reddit
-      // count it once if this page is loaded twice.
-      const paid = await billing.getPrice();
-      if (paid) res.locals.pageEventData = { value: paid.value, currency: paid.currency, id: `licence-${licence.id}` };
+      // The licence's number lets Reddit count this once if the page is loaded twice.
+      if (trialing) {
+        res.locals.pageEvent = 'Trial';
+        res.locals.pageEventData = { id: `licence-${licence.id}` };
+      } else {
+        res.locals.pageEvent = 'Purchase';
+        // What the sale was worth, for the Reddit pixel.
+        const paid = await billing.getPrice();
+        if (paid) res.locals.pageEventData = { value: paid.value, currency: paid.currency, id: `licence-${licence.id}` };
+      }
     }
     res.render('account', {
       licence,
       usable,
+      trialing,
+      // The free trial this account would get by buying now, in days.
+      trialDays: usable ? 0 : await billing.trialDaysFor(req.user),
       machines: usable ? await licences.machines(licence.id) : [],
       price: usable ? null : await billing.getPrice(),
       billingEnabled: billing.enabled,

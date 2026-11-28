@@ -24,14 +24,14 @@ module.exports = function site({ config, billing, downloads }) {
   const router = express.Router();
 
   router.get('/', async (req, res) => {
-    res.render('home', { price: await billing.getPrice() });
+    res.render('home', { price: await billing.getPrice(), trialDays: await billing.trialDaysFor(req.user) });
   });
 
   // Terms of use, privacy policy and refund policy. Open to everyone, wherever they are.
   const policies = { terms: 'Terms of use', privacy: 'Privacy policy', refunds: 'Refund policy' };
   for (const [page, title] of Object.entries(policies)) {
     router.get(`/${page}`, (req, res) => {
-      res.render(`legal/${page}`, { title, legal: config.legal, offlineDays: config.licence.tokenDays, site: new URL(config.baseUrl).host });
+      res.render(`legal/${page}`, { title, legal: config.legal, offlineDays: config.licence.tokenDays, trialDays: config.stripe.trialDays, site: new URL(config.baseUrl).host });
     });
   }
 

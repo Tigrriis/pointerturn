@@ -341,7 +341,9 @@ test('the terms, privacy and refund pages are open to everyone and linked from e
     assert.doesNotMatch(page.text, /ABN/); // no ABN is shown until LEGAL_ABN is set
     assert.doesNotMatch(page.text, /\sstyle="/);
   }
-  assert.match((await b.get('/refunds')).text, /within 30 days of your first payment/);
+  const refunds = (await b.get('/refunds')).text;
+  assert.match(refunds, /within 14 days of your first payment/);
+  assert.doesNotMatch(refunds, /free trial/); // no trial is switched on here
   assert.match((await b.get('/terms')).text, /laws of Tasmania/);
   // The privacy page names only the trackers that are switched on.
   assert.doesNotMatch((await b.get('/privacy')).text, /Reddit|Plausible/);
@@ -358,6 +360,73 @@ test('the home page shows the screenshots, each of which exists', async () => {
     assert.equal(res.headers.get('content-type'), 'image/png');
   }
   assert.equal((home.text.match(/class="shots__dot"/g) || []).length, 5);
+});
+
+test('a free trial is offered once per account and is not counted as a sale', async () => {
+  await t.stop();
+  t = await start({ TRIAL_DAYS: '30' });
+  const day = 86400;
+  const now = Math.floor(Date.now() / 1000);
+
+  // A one-off price can't have a trial, whatever the setting says.
+  assert.doesNotMatch((await t.browser().get('/')).text, /free trial/i);
+  await t.stop();
+
+  t = await start({ TRIAL_DAYS: '30' });
+  t.stripe.state.price = { id: 'price_1', type: 'recurring', currency: 'aud', unit_amount: 1900, tax_behavior: 'unspecified', recurring: { interval: 'month' } };
+  const home = (await t.browser().get('/')).text;
+  assert.match(home, /Free for 30 days, then/);
+  assert.match(home, /Start free trial/);
+  assert.match((await t.browser().get('/refunds')).text, /30-day free trial/);
+  assert.match((await t.browser().get('/terms')).text, /30-day free trial/);
+
+  const { b, id, email, password } = await t.newAccount('trial@example.com');
+  assert.match((await b.get('/account')).text, /Start 30-day free trial/);
+  await b.post('/buy', {}, '/account');
+  let { id: sessionId, params } = t.stripe.state.created.at(-1);
+  assert.equal(params.subscription_data.trial_period_days, 30);
+
+  // Stripe: the checkout is complete with nothing to pay, and the subscription is trialing.
+  const trialEnd = now + 30 * day;
+  t.stripe.state.subscriptions.sub_t = { id: 'sub_t', status: 'trialing', trial_end: trialEnd, items: { data: [{ current_period_end: trialEnd }] } };
+  await t.webhook(event('checkout.session.completed', t.paidSession(sessionId, id, { mode: 'subscription', subscription: 'sub_t', payment_intent: null, payment_status: 'no_payment_required' })));
+  const [licence] = await licencesOf(id);
+  assert.equal(licence.status, 'active');
+  assert.equal(Math.floor(licence.trial_end.getTime() / 1000), trialEnd);
+  assert.match(t.emailLink(email).subject, /free trial has started/);
+  assert.equal((await t.api('/activate', { email, password, machine_id: 'm1' })).status, 200);
+
+  const back = await b.get(`/checkout/return?session_id=${sessionId}`);
+  let account = (await b.get(back.location)).text;
+  assert.match(account, /data-page-event="Trial"/);
+  assert.doesNotMatch(account, /data-page-event="Purchase"/);
+  assert.match(account, /Free trial/);
+  assert.match(account, /Your card is charged then/);
+
+  // Cancelled in Stripe's portal during the trial: it runs to the end and nothing is charged.
+  await t.webhook(event('customer.subscription.updated', { id: 'sub_t', status: 'trialing', trial_end: trialEnd, cancel_at_period_end: true, current_period_end: trialEnd }));
+  account = (await b.get('/account')).text;
+  assert.match(account, /your card is not charged/);
+  assert.doesNotMatch(account, /Your card is charged then/);
+
+  // The trial ends and the subscription with it. Buying again comes without a trial.
+  await t.webhook(event('customer.subscription.deleted', { id: 'sub_t', status: 'canceled', trial_end: trialEnd, current_period_end: trialEnd }));
+  account = (await b.get('/account')).text;
+  assert.match(account, /no active licence/);
+  assert.doesNotMatch(account, /free trial/i);
+  assert.match(account, />Buy a licence<\/button>/);
+  await b.post('/buy', {}, '/account');
+  ({ id: sessionId, params } = t.stripe.state.created.at(-1));
+  assert.equal(params.subscription_data.trial_period_days, undefined);
+
+  // Paid straight away this time, so it is a sale.
+  t.stripe.state.subscriptions.sub_p = { id: 'sub_p', status: 'active', trial_end: null, items: { data: [{ current_period_end: now + 30 * day }] } };
+  await t.webhook(event('checkout.session.completed', t.paidSession(sessionId, id, { mode: 'subscription', subscription: 'sub_p', payment_intent: null })));
+  account = (await b.get('/account?purchased=1')).text;
+  assert.match(account, /data-page-event="Purchase"/);
+  assert.match(account, /Paid until/);
+  await t.stop();
+  t = await start();
 });
 
 test('Plausible is loaded only when configured, and allowed by the security policy', async () => {

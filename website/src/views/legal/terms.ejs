@@ -30,8 +30,9 @@
 <h2>4. Price and payment</h2>
 <ul>
 <li>The price, the currency, whether GST is added and how often you are charged are shown before you pay. Payment is taken by Stripe.</li>
+<% if (trialDays) { %><li>A new subscription starts with a <%= trialDays %>-day free trial, offered once per customer. You give a card to start. Nothing is charged during the trial; the first payment is taken when it ends unless you cancel first.</li><% } %>
 <li>A subscription renews and is charged automatically at the start of each period until you cancel it.</li>
-<li>You can cancel at any time from "Invoices and billing" on your account page. PointerPath keeps working until the end of the period you have paid for, and you are not charged again.</li>
+<li>You can cancel at any time from "Invoices and billing" on your account page. PointerPath keeps working until the end of the period you have paid for (or of the free trial), and you are not charged again.</li>
 <li>If a payment fails, PointerPath may stop working until the payment is made.</li>
 <li>We may change the price. We will email you at least 30 days before a new price applies to your subscription. If you don't want to continue at the new price, cancel before it applies.</li>
 </ul>

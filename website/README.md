@@ -14,7 +14,7 @@ hands out the installer, and runs the licence API the add-in signs in to.
 - **Activation.** The add-in signs in with the account's email and password and gets a signed
   licence back that it can check without contacting the server. See [Licence API](#licence-api).
 - **Download.** Signed-in users are sent to the installer, wherever it is hosted.
-- **Analytics.** Plausible, with three goals: `Signup`, `Purchase` and `Download`.
+- **Analytics.** Plausible, with four goals: `Signup`, `Trial`, `Purchase` and `Download`.
 - **Policies.** Terms of use, a privacy policy and a refund policy, at `/terms`, `/privacy` and
   `/refunds`. See [The policy pages](#the-policy-pages).
 - **Ad tracking.** Optionally, the Reddit pixel, so Reddit Ads can tell which ads led to a
@@ -58,6 +58,7 @@ All settings are environment variables. `.env.example` lists them with comments.
 | `LICENCE_SIGNING_KEY` | In production | The private key that signs licences. Make one with `npm run licence-key` |
 | `BASE_URL` | Once you have a domain | The site's public address, used in emails and Stripe return links. On Render it defaults to the service's `onrender.com` address |
 | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | To sell | Stripe API key, the licence's Price ID, and the webhook's signing secret |
+| `TRIAL_DAYS` | No | Days a new customer's subscription is free before the first charge. See [The free trial](#the-free-trial) |
 | `PRICE_WAS` | No | The final release price in dollars, shown as "Final release price $39" beside the price Stripe charges while that is lower. Display only |
 | `STRIPE_AUTOMATIC_TAX` | No | `1` to have Stripe Tax work out GST at checkout |
 | `RESEND_API_KEY`, `EMAIL_FROM` | To send email | Resend API key and the From address (on a domain verified in Resend) |
@@ -94,9 +95,33 @@ What to set up in the other services:
    Turn on the customer portal in Stripe's settings so "Invoices and billing" works.
 3. **Resend.** Verify your sending domain, then set `RESEND_API_KEY` and `EMAIL_FROM`.
 4. **Plausible.** Add the site, set `PLAUSIBLE_SCRIPT_URL`, and add the goals `Signup`,
-   `Purchase` and `Download`.
+   `Trial`, `Purchase` and `Download`.
 5. **Installer.** See [The installer download](#the-installer-download).
 6. **Reddit Ads**, if you advertise there. See [Reddit Ads tracking](#reddit-ads-tracking).
+
+## The free trial
+
+With `TRIAL_DAYS` set (30, as deployed) and a subscription price in Stripe, a new customer's
+subscription starts with that many days free. It is Stripe's own trial: the buyer gives a
+card at the checkout, nothing is charged, and Stripe takes the first payment when the trial
+ends unless the subscription has been cancelled by then.
+
+- **Once per account.** An account that has ever had a licence buys without a trial. Nothing
+  stops one person signing up again with another email address, though they need a card
+  each time.
+- **On the site**, the Buy buttons read "Start free trial", the price is shown as "Free for
+  30 days, then ...", and during the trial the account page says when the card will be
+  charged, or that it won't be once they have cancelled.
+- **The licence works as usual** during the trial: Stripe reports the subscription as
+  `trialing`, which counts as active. If the first payment fails, it goes to "Payment
+  overdue" like any failed renewal.
+- **In Stripe**, turn on the reminder email before a trial ends (Settings, Billing,
+  Subscriptions and emails). Card schemes expect one, and the site doesn't send its own.
+- **The refund policy and terms** mention the trial while it is switched on, with its length.
+  The 14-day money-back promise is written into the refund page and is separate.
+- **Analytics.** Starting a trial is the goal `Trial` in Plausible and a `Lead` for the
+  Reddit pixel, not a `Purchase`: nothing has been paid. The first payment happens a month
+  later with no browser involved, so neither tool sees it.
 
 ## The policy pages
 
@@ -106,7 +131,7 @@ They are linked from the footer of every page, from the sign-up form and beside 
 - **The seller.** They name `LEGAL_NAME` (default: PointerPath, as a trading name) and give
   `CONTACT_EMAIL` (default: `hello@pointerpath.app`) for questions and refund requests. Set
   `LEGAL_ABN` and the ABN appears beside the name; until then none is shown.
-- **What they promise** is written into the pages: money back within 30 days of the first
+- **What they promise** is written into the pages: money back within 14 days of the first
   payment, 30 days' notice of a price change, the laws of Tasmania. Change the text to change
   the promise, and update the "Last updated" date at the top of the page.
 - **The privacy policy follows the settings.** It mentions Plausible, the Reddit pixel and
@@ -130,7 +155,8 @@ With `REDDIT_PIXEL_ID` set, every page loads Reddit's pixel and tells it:
 |---|---|
 | Any page is opened | `PageVisit` |
 | The "Check your email" page after signing up | `SignUp` |
-| The account page straight after paying | `Purchase`, with the price charged (first payment), its currency and the licence's number |
+| The account page straight after starting a free trial | `Lead`, with the licence's number |
+| The account page straight after paying (no trial) | `Purchase`, with the price charged (first payment), its currency and the licence's number |
 | The download button is pressed | A custom event, `Download` |
 
 The pixel ID is in Reddit Ads under Events Manager (it looks like `a2_…` or `t2_…`). It is not a
