@@ -18,9 +18,10 @@ Every image is a screenshot of PointerPath in BricsCAD (the home page's, from
 `website/public/screenshots`), with "30-day free trial" in its corner and "30 days free, then
 $19 per month for two seats" in its footer. The file names start `trial-`.
 
-**Don't run these until the site gives the trial.** Today checkout charges the first month
-straight away and the site promises money back within 30 days, which is not a free trial.
-Checkout has to give 30 days before the first charge, and the home page has to say so, first.
+The trial is the site's (`TRIAL_DAYS`, 30 as deployed): a new customer gives a card at the
+checkout, nothing is charged for 30 days, and cancelling before then costs nothing. The ads
+don't say a card isn't needed, because one is. If `TRIAL_DAYS` is ever cleared or changed,
+these ads stop being true: take them down or redraw them.
 
 The button: **Sign Up**, or **Learn More** if you'd rather not ask for that much in the ad.
 
@@ -34,16 +35,6 @@ parking space.
 
 Link: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-parking`
 
-### In your CAD (`trial-swept-path-1x1.png`, `trial-swept-path-4x5.png`)
-
-On the image: "Swept paths in your CAD. 30-day free trial." A B85 car's swept path across a
-car park aisle.
-
-1. Swept paths and clearances inside BricsCAD and AutoCAD. Try it free for 30 days.
-2. A lightweight swept path add-in for Australian civil and traffic engineers. 30-day free trial.
-
-Link: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-swept-path`
-
 ### Pick a vehicle (`trial-drive-1x1.png`, `trial-drive-4x5.png`)
 
 On the image: "Pick a vehicle. Click where it goes." The Drive dialog, with its five vehicles.
@@ -52,6 +43,16 @@ On the image: "Pick a vehicle. Click where it goes." The Drive dialog, with its 
 2. B85, B99, SRV, MRV or HRV: choose one and drive it through your drawing. 30-day free trial.
 
 Link: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-drive`
+
+### Wheels and all (`trial-outlines-1x1.png`, `trial-outlines-4x5.png`)
+
+On the image: "The vehicle along its path, wheels and all." A car's outline, with its wheels
+and axles, at three positions through a turn.
+
+1. Swept paths and clearances inside BricsCAD and AutoCAD. Try it free for 30 days.
+2. A lightweight swept path add-in for Australian civil and traffic engineers. 30-day free trial.
+
+Link: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-outlines`
 
 ### Any route (`trial-any-route-1x1.png`, `trial-any-route-4x5.png`)
 
@@ -63,10 +64,10 @@ to stop a thumb.
 
 Link: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=paid&utm_campaign=trial-au&utm_content=trial-any-route`
 
-### Carousel (`trial-carousel-1-hook-1x1.png` to `trial-carousel-5-any-route-1x1.png`)
+### Carousel (`trial-carousel-1-hook-1x1.png` to `trial-carousel-4-any-route-1x1.png`)
 
-Five square cards, in the order of their numbers, one screenshot each: the trial, the Drive
-dialog, a swept path with its clearance, the vehicle's outlines, any route.
+Four square cards, in the order of their numbers, one screenshot each: the trial, the Drive
+dialog, the vehicle's outlines, any route.
 
 Headline: Real screenshots: swept paths inside BricsCAD. 30 days free, then $19/mo for two seats.
 
@@ -75,8 +76,8 @@ Link, on every card: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=
 ## The first set: drawn, no trial
 
 Four single-image ads, each with a different reason to look, and a carousel. They say nothing
-of a trial, so they are true of the site as it is now. Every ad goes to the home page with the
-button **Learn More**.
+of the trial, so they stay true whether or not the site is giving one. Every ad goes to the
+home page with the button **Learn More**.
 
 ### Price (`price-1x1.png`, `price-4x5.png`)
 
@@ -134,7 +135,7 @@ Link, on every card: `https://www.pointerpath.app/?utm_source=reddit&utm_medium=
   people to run on their own.
 - **Counting what it does.** The `utm_` tags on the links show up in Plausible under Sources and
   Campaigns with nothing more to set up: `utm_content` says which ad a visitor came from, and
-  the `Signup` and `Purchase` goals say what they went on to do.
+  the `Signup`, `Trial` and `Purchase` goals say what they went on to do.
 - **Comments.** Reddit ads take comments unless they are switched off. Leaving them on suits an
   audience of engineers, who will ask what it does and doesn't do, but only if someone answers.
 
@@ -152,7 +153,7 @@ where each comes from; if one of these changes, change the ads.
 | Runs entirely inside the CAD program, no other add-in needed | The repository's README |
 | Metres or millimetres | The home page |
 | Australia, beta | `ALLOWED_COUNTRIES`, and the home page's "Beta version pricing" |
-| 30-day free trial, then $19 per month (the trial set) | **Not on the site yet**: see the note at the top of that set |
+| 30-day free trial, then $19 per month (the trial set) | `TRIAL_DAYS` (30) in `render.yaml`; the home page says "Free for 30 days, then" beside the price |
 | "PointerPath in BricsCAD" on the screenshots | The home page, which shows the same screenshots as PointerPath in BricsCAD |
 
 Left out on purpose:

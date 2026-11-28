@@ -28,7 +28,7 @@ const read = (...parts) => fs.readFileSync(path.join(ROOT, ...parts), 'utf8');
 const PRICE = '$19';                       // the beta price Stripe charges, per month
 const SEATS = 'two seats';                 // LICENCE_MAX_MACHINES, as the site words it
 const FINAL = 'Final release price $39';   // PRICE_WAS, as the site words it
-const TRIAL = '30-day free trial';          // the trial at checkout: the site has to give it before these ads run
+const TRIAL = '30-day free trial';          // TRIAL_DAYS: the free days a new customer's subscription starts with
 const URL = 'pointerpath.app';
 const PILL = 'Beta · Australia';
 
@@ -79,25 +79,22 @@ ${VEHICLES.map((v) => `<div class="fleet__row">${vehicleIcon(v.icon)}<span class
 // space isn't the screenshot's shape: 'cover' fills it and trims the picture's edges (`at` is
 // the part to keep in view), 'whole' shows all of it in a card of its own shape, and a colour
 // shows all of it on a card of that colour (the picture's own background, so no edge shows).
-// `trimTop` leaves off that many pixels of the picture's top, at every size.
 const SHOTS = {
   'parking-space': { fit: 'cover', at: '50% 62%', chip: 'right' },
-  // Its top edge runs through some level annotations, which read as a mistake when half shown.
-  'swept-path': { fit: 'cover', trimTop: 88, at: '50% 45%', chip: 'right' },
   'vehicle-outlines': { fit: 'cover', at: '50% 80%', chip: 'right' },
   'drive-dialog': { fit: 'whole', chip: 'none' },
   'any-route': { fit: '#18191C', chip: 'right' },
 };
 const shot = (name) => {
-  const { fit, at = '50% 50%', chip, trimTop = 0 } = SHOTS[name];
+  const { fit, at = '50% 50%', chip } = SHOTS[name];
   const file = path.join(ROOT, 'website', 'public', 'screenshots', `${name}.png`);
   const png = fs.readFileSync(file);
-  const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20) - trimTop];
+  const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)];
   const kind = fit === 'cover' ? 'cover' : fit === 'whole' ? 'whole' : 'matte';
   const style = [`--w: ${w}`, `--h-img: ${h}`, `--at: ${at}`, kind === 'matte' ? `--matte: ${fit}` : ''].filter(Boolean).join('; ');
   return `
 <figure class="shot shot--${kind}" style="${style}">
-<img src="data:image/png;base64,${png.toString('base64')}" alt=""${trimTop ? ` style="object-view-box: inset(${trimTop}px 0 0 0)"` : ''}>
+<img src="data:image/png;base64,${png.toString('base64')}" alt="">
 ${chip === 'none' ? '' : `<figcaption class="shot__chip shot__chip--${chip}">PointerPath in BricsCAD</figcaption>`}
 </figure>`;
 };
@@ -190,16 +187,15 @@ const trialAd = (shotName, theme, h1) => ({ theme, layout: 'shot', h1, art: shot
 
 Object.assign(ADS, {
   'trial-parking': [['1x1', '4x5'], trialAd('parking-space', 'paper', 'Try it on your own drawings.<br><span class="mark">Free for 30 days.</span>')],
-  'trial-swept-path': [['1x1', '4x5'], trialAd('swept-path', 'ink', 'Swept paths in your CAD.<br><span class="mark">30-day free trial.</span>')],
   'trial-drive': [['1x1', '4x5'], trialAd('drive-dialog', 'paper', 'Pick a vehicle. <span class="mark">Click where it goes.</span>')],
+  'trial-outlines': [['1x1', '4x5'], trialAd('vehicle-outlines', 'ink', 'The vehicle along its path,<br><span class="mark">wheels and all.</span>')],
   'trial-any-route': [['1x1', '4x5'], trialAd('any-route', 'ink', 'It follows <span class="mark">whatever route</span> you drive.')],
 
-  // The carousel: five square cards, one screenshot each.
+  // The carousel: four square cards, one screenshot each.
   'trial-carousel-1-hook': [['1x1'], trialAd('parking-space', 'ink', 'Swept paths in your CAD.<br><span class="mark">Free for 30 days.</span>')],
   'trial-carousel-2-drive': [['1x1'], trialAd('drive-dialog', 'paper', 'Choose a vehicle, then<br><span class="mark">click where it goes.</span>')],
-  'trial-carousel-3-swept-path': [['1x1'], trialAd('swept-path', 'paper', 'Swept path and clearance,<br><span class="mark">drawn in your drawing.</span>')],
-  'trial-carousel-4-outlines': [['1x1'], trialAd('vehicle-outlines', 'paper', 'The vehicle along its path,<br><span class="mark">wheels and all.</span>')],
-  'trial-carousel-5-any-route': [['1x1'], trialAd('any-route', 'ink', 'Any route you drive.<br><span class="mark">Try it free for 30 days.</span>')],
+  'trial-carousel-3-outlines': [['1x1'], trialAd('vehicle-outlines', 'paper', 'The vehicle along its path,<br><span class="mark">wheels and all.</span>')],
+  'trial-carousel-4-any-route': [['1x1'], trialAd('any-route', 'ink', 'Any route you drive.<br><span class="mark">Try it free for 30 days.</span>')],
 });
 
 // ---- Drawing them -----------------------------------------------------------------------
