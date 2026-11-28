@@ -3,6 +3,7 @@
 // Generate the Reddit ad images in brand/ads/reddit.
 //
 // Run from the repo root:  node tools/ads/make_reddit_ads.js   (needs Playwright: npm i playwright)
+// It needs no network: the brand's fonts are in tools/ads/fonts.
 //   --only price,vehicles   draw just the ads whose names start with these
 //   --out some/folder    write somewhere else (to try a change without touching the real ones)
 //
@@ -203,13 +204,18 @@ Object.assign(ADS, {
 
 // ---- Drawing them -----------------------------------------------------------------------
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=block';
+// The brand's fonts, from files kept beside this script rather than from Google Fonts, which
+// serves more than one build of each and so drew the lettering slightly differently from run
+// to run. See tools/ads/fonts/README.md.
+const fontFace = (family, file) => `@font-face { font-family: '${family}'; font-weight: 100 900; font-style: normal; font-display: block;
+  src: url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, 'tools', 'ads', 'fonts', file)).toString('base64')}) format('woff2'); }`;
+const FONTS = fontFace('Outfit', 'Outfit-latin.woff2') + fontFace('Inter', 'Inter-latin.woff2');
 
 function page(name, size) {
   const [, content] = ADS[name];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<link href="${FONTS}" rel="stylesheet">
+<style>${FONTS}</style>
 <style>${read('brand', 'tokens.css')}</style>
 <style>${read('tools', 'ads', 'reddit.css')}</style>
 </head>
@@ -275,11 +281,17 @@ async function main() {
       for (const size of ADS[name][0]) {
         const tab = await browser.newPage({ viewport: SIZES[size], deviceScaleFactor: 1 });
         await tab.setContent(page(name, size), { waitUntil: 'networkidle' });
+        // Every face must have loaded, and every character must be in one of them: a character
+        // the files lack would be drawn in whatever typeface the computer falls back to.
         const fonts = await tab.evaluate(async () => {
           await document.fonts.ready;
-          return ['600 40px Outfit', '500 20px Inter'].filter((f) => !document.fonts.check(f));
+          const out = [...document.fonts].filter((f) => f.status !== 'loaded').map((f) => `${f.family} didn't load`);
+          const latin = (c) => c <= 0xff || [0x131, 0x152, 0x153, 0x2bb, 0x2bc, 0x2c6, 0x2da, 0x2dc, 0x20ac, 0x2122, 0x2191, 0x2193, 0x2212, 0x2215].includes(c) || (c >= 0x2000 && c <= 0x206f);
+          const odd = [...new Set(document.body.innerText)].filter((ch) => !latin(ch.codePointAt(0)));
+          if (odd.length) out.push(`not in the fonts: ${odd.join(' ')}`);
+          return out;
         });
-        if (fonts.length) throw new Error(`The brand fonts didn't load (${fonts.join(', ')}): is fonts.googleapis.com reachable?`);
+        if (fonts.length) throw new Error(`${name}: ${fonts.join('; ')} (see tools/ads/fonts/README.md)`);
         const file = `${name}-${size}.png`;
         for (const p of await tab.evaluate(misfits)) problems.push(`${file}: ${p}`);
         await tab.screenshot({ path: path.join(outDir, file) });

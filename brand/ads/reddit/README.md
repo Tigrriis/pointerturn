@@ -186,8 +186,8 @@ the website's own (`website/src/views/partials/sweep.ejs`), the vehicles are the
 they are made. How each screenshot is fitted to its space (trimmed, or shown whole) is set
 beside its name in the script.
 
-From the repo root (needs Node and Playwright, `npm i playwright`, and a connection to Google
-Fonts for Outfit and Inter):
+From the repo root (needs Node and Playwright, `npm i playwright`; the fonts are in
+`tools/ads/fonts`, so it needs no network and draws the same image every time):
 
 ```bash
 node tools/ads/make_reddit_ads.js
