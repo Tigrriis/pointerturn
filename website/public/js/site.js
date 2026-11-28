@@ -1,4 +1,4 @@
-// Analytics glue. Plausible counts pageviews by itself; this adds the three goals (Signup,
+// Analytics glue. Plausible counts pageviews by itself; this adds the goals (Signup, Trial,
 // Purchase and Download) and, when a Reddit pixel is set, reports the same things to
 // Reddit Ads so it can tell which ads led to them.
 (function () {
@@ -42,7 +42,10 @@
   function reddit(name, data) {
     if (!pixel) return;
     if (name === 'Signup') {
-      window.rdt('track', 'SignUp');
+      window.rdt('track', 'SignUp', data && data.id ? { conversionId: data.id } : {});
+    } else if (name === 'Trial') {
+      // A free trial started: nothing has been paid, so it is not reported as a sale.
+      window.rdt('track', 'Lead', data && data.id ? { conversionId: data.id } : {});
     } else if (name === 'Purchase') {
       var sale = { itemCount: 1 };
       if (data && typeof data.value === 'number') {

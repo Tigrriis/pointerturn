@@ -91,11 +91,10 @@ a:hover { color: #000; }
 /* Screenshots, one at a time. The slides share one grid cell and fade between each other;
    site.js moves is-active along. Without scripts the first one is shown and the controls hidden. */
 .shots { max-width: 560px; padding: 12px 12px 0; }
-.shots__frame { display: grid; }
+.shots__frame { display: grid; padding-bottom: 12px; }
 .shots__slide { grid-area: 1 / 1; margin: 0; opacity: 0; visibility: hidden; transition: opacity 0.5s ease, visibility 0s 0.5s; }
 .shots__slide.is-active { opacity: 1; visibility: visible; transition: opacity 0.5s ease; }
 .shots__slide img { display: block; width: 100%; height: auto; border: 1px solid var(--pt-line); border-radius: 6px; }
-.shots__slide figcaption { padding: 14px 8px 16px; font-size: 15px; font-weight: 500; }
 .shots__controls { display: none; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -12px; padding: 4px 12px 4px 10px; border-top: 1px solid var(--pt-line); }
 .shots.is-ready .shots__controls { display: flex; }
 .shots__dots { display: flex; }
@@ -142,6 +141,8 @@ a:hover { color: #000; }
 .price__unit { font-size: 18px; font-weight: 500; }
 .price__note { font-size: 14px; color: var(--pt-graphite); }
 /* The price after the beta, named beside the price charged now. */
+.price__trial { font-size: 16px; font-weight: 600; color: var(--pt-ink); }
+.buy__price .price__trial { color: var(--pt-accent); }
 .price__full { font-size: 16px; font-weight: 500; color: var(--pt-slate); }
 .buy__price .price__full { color: var(--pt-white); margin-top: 6px; }
 

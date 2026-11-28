@@ -12,6 +12,7 @@ const { createLicences } = require('./licences');
 const { createBilling } = require('./billing');
 const { createGeo } = require('./geo');
 const { createDownloads } = require('./downloads');
+const { createReddit } = require('./reddit');
 
 function origin(url) {
   try {
@@ -23,13 +24,14 @@ function origin(url) {
 
 // Builds the Express app. Everything it depends on is passed in, so tests can run it
 // against a test database with a stand-in Stripe client and mailer.
-function createApp({ config, db, stripe, mailer, log = console }) {
+function createApp({ config, db, stripe, mailer, log = console, redditFetch }) {
   const licences = createLicences({ db, config });
-  const billing = createBilling({ stripe, db, config, mailer, log });
+  const conversions = createReddit({ config, log, fetch: redditFetch });
+  const billing = createBilling({ stripe, db, config, mailer, conversions, log });
   const geo = createGeo(config, { log });
   geo.warm();
   const downloads = createDownloads(config);
-  const ctx = { config, db, stripe, mailer, licences, billing, geo, downloads, log };
+  const ctx = { config, db, stripe, mailer, licences, billing, geo, downloads, conversions, log };
 
   // Added to stylesheet and script addresses. Browsers keep those files for an hour, so
   // without it a new deploy's pages are shown with the previous deploy's styles.
@@ -132,12 +134,16 @@ function createApp({ config, db, stripe, mailer, log = console }) {
         if (!req.user) delete req.session.userId;
       }
       res.locals.user = req.user;
+      conversions.remember(req);
       res.locals.plausible = config.plausible;
       res.locals.assets = assets;
       res.locals.seats = seats;
       res.locals.path = req.path;
       res.locals.redditPixel = config.reddit.pixelId;
       res.locals.contactEmail = config.legal.email;
+      // What the header's Buy button says to a signed-out visitor: "Start free trial" while
+      // a trial is offered. (The price behind this is remembered for ten minutes.)
+      res.locals.buyLabel = !req.user && config.stripe.trialDays && (await billing.trialDaysFor(null)) ? 'Start free trial' : 'Buy a licence';
       res.locals.pageEvent = null;
       res.locals.pageEventData = null;
       // Where the visitor is, when PointerPath is restricted to some countries.
@@ -168,7 +174,7 @@ function createApp({ config, db, stripe, mailer, log = console }) {
     res.status(500);
     if (!res.locals.csrfToken) {
       // Failed before the page helpers were set up.
-      Object.assign(res.locals, { user: null, plausible: config.plausible, assets, seats, path: req.path, redditPixel: config.reddit.pixelId, contactEmail: config.legal.email, pageEvent: null, pageEventData: null, flash: null, csrfToken: '' });
+      Object.assign(res.locals, { user: null, plausible: config.plausible, assets, seats, path: req.path, redditPixel: config.reddit.pixelId, contactEmail: config.legal.email, buyLabel: 'Buy a licence', pageEvent: null, pageEventData: null, flash: null, csrfToken: '' });
       res.locals.region = { restricted: geo.restricted, where: geo.where, blocked: false };
     }
     res.render('message', { title: 'Something went wrong', body: 'That did not work. Try again in a moment.' });

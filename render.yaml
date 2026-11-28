@@ -50,6 +50,9 @@ services:
       # The Reddit Ads pixel ID, for conversion tracking. Not a secret; empty switches it off.
       - key: REDDIT_PIXEL_ID
         sync: false
+      # A secret: Reddit's conversion access token, for reporting conversions from the server too.
+      - key: REDDIT_CONVERSIONS_TOKEN
+        sync: false
       - key: INSTALLER_URL
         sync: false
       - key: INSTALLER_VERSION
@@ -66,6 +69,9 @@ services:
         sync: false
       - key: INSTALLER_FILE
         sync: false
+      # A new customer's first 30 days are free. See "The free trial" in website/README.md.
+      - key: TRIAL_DAYS
+        value: "30"
       # The final release price, named beside the lower beta price that Stripe charges.
       - key: PRICE_WAS
         value: "39"

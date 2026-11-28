@@ -21,24 +21,32 @@ const statusText = { active: 'Active', past_due: 'Payment overdue', cancelled: '
 <article id="licence" class="panel">
 <h2>Licence</h2>
 <% if (usable) { %>
-<p class="status status--<%= licence.status %>"><%= statusText[licence.status] %></p>
-<% if (licence.kind === 'subscription') { %>
-<p><% if (licence.status === 'past_due') { %>The last payment did not go through. Update your card to keep PointerPath working.<% } else if (licence.current_period_end) { %>Paid until <%= date(licence.current_period_end) %>.<% } %></p>
+<p class="status status--<%= licence.status %>"><%= trialing ? 'Free trial' : statusText[licence.status] %></p>
+<% if (trialing) { %>
+<% if (licence.cancels_at_end) { %>
+<p>Free until <%= date(licence.trial_end) %>. You have cancelled, so PointerPath stops working then and your card is not charged.</p>
+<% } else { %>
+<p>Free until <%= date(licence.trial_end) %>. Your card is charged then, and each period after, unless you cancel first from "Invoices and billing" below.</p>
+<% } %>
+<% } else if (licence.kind === 'subscription') { %>
+<p><% if (licence.status === 'past_due') { %>The last payment did not go through. Update your card to keep PointerPath working.<% } else if (licence.current_period_end) { %>Paid until <%= date(licence.current_period_end) %>.<% if (licence.cancels_at_end) { %> You have cancelled, so it will not renew.<% } %><% } %></p>
 <% } else { %>
 <p>Bought <%= date(licence.created_at) %>. It does not expire.</p>
 <% } %>
 <% } else { %>
 <% if (licence) { %><p class="status status--<%= licence.status %>"><%= statusText[licence.status] %></p><% } %>
 <p>This account has no active licence.</p>
-<% if (price) { %><p class="price"><span class="price__amount"><%= price.amount %></span> <span class="price__unit"><% if (price.recurring) { %>per <%= price.interval %> <% } %>for <%= seats %></span></p>
+<% if (price) { %><% if (trialDays) { %><p class="price__trial">Free for <%= trialDays %> days, then</p><% } %>
+<p class="price"><span class="price__amount"><%= price.amount %></span> <span class="price__unit"><% if (price.recurring) { %>per <%= price.interval %> <% } %>for <%= seats %></span></p>
 <p class="price__note"><%= [price.currency, price.tax].filter(Boolean).join(', ') %></p>
 <% if (price.full) { %><p class="price__full">Final release price <%= price.full %></p><% } %><% } %>
 <% if (billingEnabled) { %>
 <form method="post" action="/buy">
 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-<button class="button" type="submit"<% if (!user.email_verified_at) { %> disabled<% } %>>Buy a licence</button>
+<button class="button" type="submit"<% if (!user.email_verified_at) { %> disabled<% } %>><%= trialDays ? `Start ${trialDays}-day free trial` : 'Buy a licence' %></button>
 </form>
-<p class="hint">Money back within 30 days if it isn't for you: see the <a href="/refunds">refund policy</a>. Buying means agreeing to the <a href="/terms">terms of use</a>.</p>
+<% if (trialDays) { %><p class="hint">A card is needed to start. Nothing is charged for <%= trialDays %> days. Cancel before then and you pay nothing.</p><% } %>
+<p class="hint">Money back within 14 days of your first payment: see the <a href="/refunds">refund policy</a>. Going ahead means agreeing to the <a href="/terms">terms of use</a>.</p>
 <% } else { %>
 <p class="hint">Buying a licence is not available yet.</p>
 <% } %>

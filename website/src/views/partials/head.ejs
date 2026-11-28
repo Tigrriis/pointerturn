@@ -34,7 +34,7 @@
 </form>
 <% } else { %>
 <a href="/login">Sign in</a>
-<% if (!region.blocked) { %><a class="button button--small" href="/buy">Buy a licence</a><% } %>
+<% if (!region.blocked) { %><a class="button button--small" href="/buy"><%= buyLabel %></a><% } %>
 <% } %>
 </nav>
 </div>

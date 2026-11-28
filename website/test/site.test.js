@@ -341,7 +341,9 @@ test('the terms, privacy and refund pages are open to everyone and linked from e
     assert.doesNotMatch(page.text, /ABN/); // no ABN is shown until LEGAL_ABN is set
     assert.doesNotMatch(page.text, /\sstyle="/);
   }
-  assert.match((await b.get('/refunds')).text, /within 30 days of your first payment/);
+  const refunds = (await b.get('/refunds')).text;
+  assert.match(refunds, /within 14 days of your first payment/);
+  assert.doesNotMatch(refunds, /free trial/); // no trial is switched on here
   assert.match((await b.get('/terms')).text, /laws of Tasmania/);
   // The privacy page names only the trackers that are switched on.
   assert.doesNotMatch((await b.get('/privacy')).text, /Reddit|Plausible/);
@@ -351,13 +353,160 @@ test('the terms, privacy and refund pages are open to everyone and linked from e
 test('the home page shows the screenshots, each of which exists', async () => {
   const home = await t.browser().get('/');
   const files = [...home.text.matchAll(/src="(\/screenshots\/[a-z-]+\.png)/g)].map((m) => m[1]);
-  assert.equal(files.length, 5);
+  assert.equal(files.length, 4);
   for (const file of files) {
     const res = await fetch(`http://127.0.0.1:${t.port}${file}`);
     assert.equal(res.status, 200, file);
     assert.equal(res.headers.get('content-type'), 'image/png');
   }
-  assert.equal((home.text.match(/class="shots__dot"/g) || []).length, 5);
+  assert.equal((home.text.match(/class="shots__dot"/g) || []).length, 4);
+});
+
+test('a free trial is offered once per account and is not counted as a sale', async () => {
+  await t.stop();
+  t = await start({ TRIAL_DAYS: '30' });
+  const day = 86400;
+  const now = Math.floor(Date.now() / 1000);
+
+  // A one-off price can't have a trial, whatever the setting says.
+  assert.doesNotMatch((await t.browser().get('/')).text, /free trial/i);
+  await t.stop();
+
+  t = await start({ TRIAL_DAYS: '30' });
+  t.stripe.state.price = { id: 'price_1', type: 'recurring', currency: 'aud', unit_amount: 1900, tax_behavior: 'unspecified', recurring: { interval: 'month' } };
+  const home = (await t.browser().get('/')).text;
+  assert.match(home, /Free for 30 days, then/);
+  assert.match(home, /Start free trial/);
+  assert.match((await t.browser().get('/refunds')).text, /30-day free trial/);
+  assert.match((await t.browser().get('/terms')).text, /30-day free trial/);
+
+  const { b, id, email, password } = await t.newAccount('trial@example.com');
+  assert.match((await b.get('/account')).text, /Start 30-day free trial/);
+  await b.post('/buy', {}, '/account');
+  let { id: sessionId, params } = t.stripe.state.created.at(-1);
+  assert.equal(params.subscription_data.trial_period_days, 30);
+
+  // Stripe: the checkout is complete with nothing to pay, and the subscription is trialing.
+  const trialEnd = now + 30 * day;
+  t.stripe.state.subscriptions.sub_t = { id: 'sub_t', status: 'trialing', trial_end: trialEnd, items: { data: [{ current_period_end: trialEnd }] } };
+  await t.webhook(event('checkout.session.completed', t.paidSession(sessionId, id, { mode: 'subscription', subscription: 'sub_t', payment_intent: null, payment_status: 'no_payment_required' })));
+  const [licence] = await licencesOf(id);
+  assert.equal(licence.status, 'active');
+  assert.equal(Math.floor(licence.trial_end.getTime() / 1000), trialEnd);
+  assert.match(t.emailLink(email).subject, /free trial has started/);
+  assert.equal((await t.api('/activate', { email, password, machine_id: 'm1' })).status, 200);
+
+  const back = await b.get(`/checkout/return?session_id=${sessionId}`);
+  let account = (await b.get(back.location)).text;
+  assert.match(account, /data-page-event="Trial"/);
+  assert.doesNotMatch(account, /data-page-event="Purchase"/);
+  assert.match(account, /Free trial/);
+  assert.match(account, /Your card is charged then/);
+
+  // Cancelled in Stripe's portal during the trial: it runs to the end and nothing is charged.
+  await t.webhook(event('customer.subscription.updated', { id: 'sub_t', status: 'trialing', trial_end: trialEnd, cancel_at_period_end: true, current_period_end: trialEnd }));
+  account = (await b.get('/account')).text;
+  assert.match(account, /your card is not charged/);
+  assert.doesNotMatch(account, /Your card is charged then/);
+
+  // The trial ends and the subscription with it. Buying again comes without a trial.
+  await t.webhook(event('customer.subscription.deleted', { id: 'sub_t', status: 'canceled', trial_end: trialEnd, current_period_end: trialEnd }));
+  account = (await b.get('/account')).text;
+  assert.match(account, /no active licence/);
+  assert.doesNotMatch(account, /free trial/i);
+  assert.match(account, />Buy a licence<\/button>/);
+  await b.post('/buy', {}, '/account');
+  ({ id: sessionId, params } = t.stripe.state.created.at(-1));
+  assert.equal(params.subscription_data.trial_period_days, undefined);
+
+  // Paid straight away this time, so it is a sale.
+  t.stripe.state.subscriptions.sub_p = { id: 'sub_p', status: 'active', trial_end: null, items: { data: [{ current_period_end: now + 30 * day }] } };
+  await t.webhook(event('checkout.session.completed', t.paidSession(sessionId, id, { mode: 'subscription', subscription: 'sub_p', payment_intent: null })));
+  account = (await b.get('/account?purchased=1')).text;
+  assert.match(account, /data-page-event="Purchase"/);
+  assert.match(account, /Paid until/);
+  await t.stop();
+  t = await start();
+});
+
+test('sign-ups, trials and first payments are reported to Reddit from the server, once each', async () => {
+  // Without a token nothing is sent anywhere.
+  await t.newAccount('quiet@example.com');
+  assert.equal(t.reddit.sent.length, 0);
+  await t.stop();
+
+  t = await start({ TRIAL_DAYS: '30', REDDIT_PIXEL_ID: 'a2_abc123', REDDIT_CONVERSIONS_TOKEN: 'secret-token' });
+  t.stripe.state.price = { id: 'price_1', type: 'recurring', currency: 'aud', unit_amount: 1900, tax_behavior: 'unspecified', recurring: { interval: 'month' } };
+  const hash = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+  // Arrive from a Reddit ad, with the pixel's cookie set, and sign up.
+  const b = t.browser({ 'user-agent': 'TestBrowser/1.0' });
+  await b.get('/?rdt_cid=click_123');
+  const email = 'Ad.Visitor@example.com';
+  const page = await b.post('/signup', { email, password: 'correct horse battery', in_region: 'yes' }, '/signup');
+  assert.equal(t.reddit.sent.length, 1);
+  const signup = t.reddit.sent[0];
+  assert.equal(signup.url, 'https://ads-api.reddit.com/api/v2.0/conversions/events/a2_abc123');
+  assert.equal(signup.headers.authorization, 'Bearer secret-token');
+  assert.equal(signup.body.test_mode, false);
+  const [signedUp] = signup.body.events;
+  assert.equal(signedUp.event_type.tracking_type, 'SignUp');
+  assert.equal(signedUp.click_id, 'click_123');
+  assert.equal(signedUp.user.email, hash('ad.visitor@example.com')); // hashed, never the address itself
+  assert.equal(signedUp.user.user_agent, 'TestBrowser/1.0');
+  assert.doesNotMatch(JSON.stringify(signup.body), /Ad\.Visitor|example\.com/i);
+  // The page carries the same ID for the pixel, so Reddit counts the sign-up once.
+  assert.ok(page.text.includes(signedUp.event_metadata.conversion_id));
+
+  await b.get(t.emailLink(email).path);
+
+  // Signing up again with the same address makes no account and reports nothing.
+  await t.browser().post('/signup', { email, password: 'correct horse battery', in_region: 'yes' }, '/signup');
+  assert.equal(t.reddit.sent.length, 1);
+
+  const id = (await t.db.query('SELECT id FROM users WHERE email = $1', [email])).rows[0].id;
+  await b.post('/buy', {}, '/account');
+  const { id: sessionId } = t.stripe.state.created.at(-1);
+
+  // The trial starts: a Lead, not a Purchase.
+  const day = 86400;
+  const trialEnd = Math.floor(Date.now() / 1000) + 30 * day;
+  t.stripe.state.subscriptions.sub_r = { id: 'sub_r', status: 'trialing', trial_end: trialEnd, items: { data: [{ current_period_end: trialEnd }] } };
+  const session = t.paidSession(sessionId, id, { mode: 'subscription', subscription: 'sub_r', payment_intent: null, payment_status: 'no_payment_required', amount_total: 0, currency: 'aud' });
+  await t.webhook(event('checkout.session.completed', session));
+  await t.webhook(event('checkout.session.completed', session)); // Stripe redelivers
+  await t.webhook(event('invoice.paid', { id: 'in_0', subscription: 'sub_r', amount_paid: 0, currency: 'aud' })); // the trial's $0 invoice
+  const [licence] = await licencesOf(id);
+  assert.deepEqual(t.reddit.sent.slice(1).map((s) => s.body.events[0].event_type.tracking_type), ['Lead']);
+  const lead = t.reddit.sent[1].body.events[0];
+  assert.equal(lead.event_metadata.conversion_id, `licence-${licence.id}`);
+  assert.equal(lead.click_id, 'click_123');
+  assert.equal(lead.user.email, hash('ad.visitor@example.com'));
+
+  // A month later Stripe takes the first payment: the Purchase, reported once.
+  const paid = event('invoice.paid', { id: 'in_1', parent: { subscription_details: { subscription: 'sub_r' } }, amount_paid: 1900, currency: 'aud' });
+  await t.webhook(paid);
+  await t.webhook(paid);
+  await t.webhook(event('invoice.paid', { id: 'in_2', subscription: 'sub_r', amount_paid: 1900, currency: 'aud' })); // a renewal
+  assert.equal(t.reddit.sent.length, 3);
+  const purchase = t.reddit.sent[2].body.events[0];
+  assert.equal(purchase.event_type.tracking_type, 'Purchase');
+  assert.deepEqual(purchase.event_metadata, { conversion_id: `licence-${licence.id}`, item_count: 1, value_decimal: 19, currency: 'AUD' });
+  assert.equal(purchase.click_id, 'click_123');
+
+  // The privacy policy says so while this is on.
+  assert.match((await b.get('/privacy')).text, /Reports to Reddit from our server/);
+
+  // Reddit refusing a report doesn't break the webhook.
+  t.reddit.status = 401;
+  const other = await t.newAccount('second@example.com');
+  await other.b.post('/buy', {}, '/account');
+  const next = t.stripe.state.created.at(-1).id;
+  t.stripe.state.subscriptions.sub_s = { id: 'sub_s', status: 'trialing', trial_end: trialEnd, items: { data: [{ current_period_end: trialEnd }] } };
+  assert.equal(await t.webhook(event('checkout.session.completed', t.paidSession(next, other.id, { mode: 'subscription', subscription: 'sub_s', payment_intent: null, payment_status: 'no_payment_required' }))), 200);
+  assert.equal((await licencesOf(other.id)).length, 1);
+  await t.stop();
+  t = await start();
 });
 
 test('Plausible is loaded only when configured, and allowed by the security policy', async () => {

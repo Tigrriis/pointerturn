@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const express = require('express');
 const { hashPassword, verifyPassword, burnPasswordCheck, newToken, hashToken, isEmail, safeNext } = require('../security');
 const { requireRegion } = require('./site');
@@ -8,7 +9,7 @@ const MIN_PASSWORD = 10;
 const VERIFY_HOURS = 24;
 const RESET_HOURS = 1;
 
-module.exports = function auth({ db, mailer, geo, log, authLimiter }) {
+module.exports = function auth({ db, mailer, geo, conversions, log, authLimiter }) {
   const router = express.Router();
 
   async function issueToken(userId, kind, hours) {
@@ -72,17 +73,26 @@ module.exports = function auth({ db, mailer, geo, log, authLimiter }) {
     }
 
     const hash = await hashPassword(password);
+    const ids = conversions.idsFrom(req);
     const { rows } = await db.query(
-      `INSERT INTO users (email, password_hash, signup_country, region_declared_at)
-       VALUES ($1, $2, $3, CASE WHEN $4 THEN now() END)
+      `INSERT INTO users (email, password_hash, signup_country, region_declared_at, reddit_click_id, reddit_uuid)
+       VALUES ($1, $2, $3, CASE WHEN $4 THEN now() END, $5, $6)
        ON CONFLICT (lower(email)) DO NOTHING RETURNING id`,
-      [email, hash, req.region.country, geo.restricted]
+      [email, hash, req.region.country, geo.restricted, ids.clickId, ids.uuid]
     );
+    // Tell Reddit Ads about a new account. The pixel in the page reports it too, under the
+    // same ID so it counts once. The ID is random, and in the page whether or not an
+    // account was made, so the page gives nothing away about who has one.
+    const conversionId = `signup-${crypto.randomUUID()}`;
+    if (rows[0]) {
+      conversions.report({ type: 'SignUp', conversionId, user: { email, ...ids, ip: geo.clientIp(req), userAgent: req.get('user-agent') } });
+    }
     // The page says the same thing either way, so it can't be used to find out who has an account.
     if (rows[0]) await sendMail(mailer.sendVerification(email, await issueToken(rows[0].id, 'verify', VERIFY_HOURS)));
     else await sendMail(mailer.sendAlreadyRegistered(email));
 
     res.locals.pageEvent = 'Signup';
+    res.locals.pageEventData = { id: conversionId };
     res.render('message', {
       title: 'Check your email',
       body: `We sent a link to ${email}. Open it to confirm your address and finish creating your account.`,
