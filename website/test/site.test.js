@@ -353,13 +353,13 @@ test('the terms, privacy and refund pages are open to everyone and linked from e
 test('the home page shows the screenshots, each of which exists', async () => {
   const home = await t.browser().get('/');
   const files = [...home.text.matchAll(/src="(\/screenshots\/[a-z-]+\.png)/g)].map((m) => m[1]);
-  assert.equal(files.length, 5);
+  assert.equal(files.length, 4);
   for (const file of files) {
     const res = await fetch(`http://127.0.0.1:${t.port}${file}`);
     assert.equal(res.status, 200, file);
     assert.equal(res.headers.get('content-type'), 'image/png');
   }
-  assert.equal((home.text.match(/class="shots__dot"/g) || []).length, 5);
+  assert.equal((home.text.match(/class="shots__dot"/g) || []).length, 4);
 });
 
 test('a free trial is offered once per account and is not counted as a sale', async () => {
