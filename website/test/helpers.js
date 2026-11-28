@@ -67,7 +67,13 @@ async function start(overrides = {}) {
   const stripe = fakeStripe();
   const quiet = { error() {}, warn() {}, log() {} };
   const mailer = createMailer(config, { log() {} });
-  const app = createApp({ config, db, stripe, mailer, log: quiet });
+  // What the site sends to Reddit's Conversions API, instead of sending it.
+  const reddit = { sent: [], status: 200 };
+  const redditFetch = async (url, options) => {
+    reddit.sent.push({ url, headers: options.headers, body: JSON.parse(options.body) });
+    return new Response('{}', { status: reddit.status });
+  };
+  const app = createApp({ config, db, stripe, mailer, log: quiet, redditFetch });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
   });
@@ -166,7 +172,7 @@ async function start(overrides = {}) {
     await db.end();
   };
 
-  return { db, config, stripe, mailer, port: server.address().port, browser, api, webhook, emailLink, newAccount, paidSession, stop };
+  return { db, config, stripe, mailer, reddit, port: server.address().port, browser, api, webhook, emailLink, newAccount, paidSession, stop };
 }
 
 module.exports = { start };

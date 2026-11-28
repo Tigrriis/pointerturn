@@ -65,6 +65,7 @@ All settings are environment variables. `.env.example` lists them with comments.
 | `PLAUSIBLE_SCRIPT_URL` or `PLAUSIBLE_DOMAIN` | No | The script address from Plausible's installation page, or (older snippet) the site's domain |
 | `LEGAL_NAME`, `LEGAL_ABN`, `CONTACT_EMAIL` | No | Who the policy pages say sells PointerPath, its ABN, and the contact address. See [The policy pages](#the-policy-pages) |
 | `REDDIT_PIXEL_ID` | No | The pixel ID from Reddit Ads. See [Reddit Ads tracking](#reddit-ads-tracking) |
+| `REDDIT_CONVERSIONS_TOKEN`, `REDDIT_CONVERSIONS_TEST` | No | Reddit's conversion access token (a secret), for reporting from the server as well, and `1` to send those reports as tests |
 | `ALLOWED_COUNTRIES` | No | Two-letter country codes PointerPath is offered in, e.g. `AU`. See [Restricting to a country](#restricting-to-a-country) |
 | `INSTALLER_VERSION`, and `INSTALLER_URL` or the `R2_*` settings with `INSTALLER_FILE` | To offer the download | The version shown beside the button, and where the file is. See [The installer download](#the-installer-download) |
 | `LICENCE_MAX_MACHINES` | No | Computers one licence can be active on at once. Default 2. Applies to licences sold after it is changed |
@@ -91,6 +92,7 @@ What to set up in the other services:
    - `customer.subscription.updated`
    - `customer.subscription.deleted`
    - `charge.refunded`
+   - `invoice.paid` (for reporting sales to Reddit Ads; not needed otherwise)
 
    Turn on the customer portal in Stripe's settings so "Invoices and billing" works.
 3. **Resend.** Verify your sending domain, then set `RESEND_API_KEY` and `EMAIL_FROM`.
@@ -162,16 +164,47 @@ With `REDDIT_PIXEL_ID` set, every page loads Reddit's pixel and tells it:
 The pixel ID is in Reddit Ads under Events Manager (it looks like `a2_…` or `t2_…`). It is not a
 secret. Without it no Reddit code is loaded and nothing is sent.
 
+### Reporting from the server as well (the Conversions API)
+
+With `REDDIT_CONVERSIONS_TOKEN` set too, the server reports sign-ups, free trials and sales to
+Reddit itself (`src/reddit.js`), so they are counted when the pixel is blocked, and so the
+first payment at the end of a free trial is counted at all: no browser is there when it
+happens.
+
+| When | Reddit event | Conversion ID |
+|---|---|---|
+| An account is created | `SignUp` | `signup-` and a random ID |
+| A checkout completes with a free trial | `Lead` | `licence-` and the licence's number |
+| A licence's first payment is taken (straight away, or when the trial ends) | `Purchase`, with the amount paid | `licence-` and the licence's number |
+
+The pixel sends the same conversion IDs, so Reddit counts an event once when both arrive.
+
+- **The token** is made in Reddit Ads, Events Manager, under the Conversions API. It is a
+  secret: set it in Render, never in the repository.
+- **`invoice.paid`** must be among the events Stripe's webhook sends, or the payment at the
+  end of a trial is never reported.
+- **What is sent about the person:** a SHA-256 hash of their email address; the ad click ID
+  (`rdt_cid`, from the ad's link) and the pixel's browser ID, when there are any, which are
+  kept on the account for this; and, for a sign-up, their IP address and browser type. The
+  privacy policy says so while this is switched on.
+- **`REDDIT_CONVERSIONS_TEST=1`** marks the events as tests: Reddit shows them in Events
+  Manager's test view and doesn't count them. Use it to check the set-up, then remove it.
+- **Checking it.** Each report is logged with Reddit's reply (`[reddit] reported Purchase
+  licence-12: 200 ...`), and a refusal with the reason Reddit gave. A failed report is
+  logged and dropped; nothing a customer does waits on Reddit or fails because of it.
+- It is written against version 2.0 of the API
+  (`ads-api.reddit.com/api/v2.0/conversions/events/<pixel ID>`).
+
 Things to know:
 
 - **The loader is in `public/js/site.js`**, not in the page, because the site's security policy
   allows no inline scripts. The policy is widened for Reddit's hosts only while the pixel is on
   (`src/app.js`). If Reddit's pixel starts using a host that isn't listed there, the browser's
   console shows a "Content Security Policy" error naming it: add it to the list.
-- **A sale is reported from the buyer's browser**, on the page they come back to from Stripe.
-  A buyer who closes the tab at Stripe, or blocks trackers, isn't counted, so Reddit's count
-  runs a little under the real one. Renewals aren't reported. The licence's number goes with
-  each sale so that loading the page twice counts once.
+- **The pixel alone reports a sale from the buyer's browser**, on the page they come back to
+  from Stripe. A buyer who closes the tab at Stripe, or blocks trackers, isn't counted, and
+  nor is the first payment after a free trial. Reporting from the server as well (above)
+  closes those gaps. Renewals aren't reported either way.
 - **Unlike Plausible, the pixel sets cookies and identifies visitors to Reddit.** Say so in
   the site's privacy policy.
 

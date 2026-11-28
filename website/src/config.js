@@ -59,6 +59,11 @@ function loadConfig(env = process.env) {
       // The pixel ID from Reddit Ads, for measuring what its ads lead to. Not a secret: it
       // is in every page. Empty: no Reddit code is loaded at all.
       pixelId: /^[A-Za-z0-9_-]{3,40}$/.test((env.REDDIT_PIXEL_ID || '').trim()) ? env.REDDIT_PIXEL_ID.trim() : '',
+      // A secret: the conversion access token from Reddit's Events Manager. With it (and the
+      // pixel ID), sign-ups, trials and sales are also reported to Reddit from the server.
+      conversionsToken: (env.REDDIT_CONVERSIONS_TOKEN || '').trim(),
+      // "1": Reddit shows the server's events in its test view without counting them.
+      testMode: env.REDDIT_CONVERSIONS_TEST === '1',
     },
 
     region: {

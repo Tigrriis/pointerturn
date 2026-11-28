@@ -113,7 +113,7 @@ function createGeo(config, { log = console } = {}) {
     return { country, allowed: country !== null && allowed.includes(country) };
   }
 
-  return { restricted, where, check, warm: () => restricted && loadTables() };
+  return { restricted, where, check, clientIp, warm: () => restricted && loadTables() };
 }
 
 module.exports = { createGeo, countryOfIp };

@@ -31,7 +31,14 @@ module.exports = function site({ config, billing, downloads }) {
   const policies = { terms: 'Terms of use', privacy: 'Privacy policy', refunds: 'Refund policy' };
   for (const [page, title] of Object.entries(policies)) {
     router.get(`/${page}`, (req, res) => {
-      res.render(`legal/${page}`, { title, legal: config.legal, offlineDays: config.licence.tokenDays, trialDays: config.stripe.trialDays, site: new URL(config.baseUrl).host });
+      res.render(`legal/${page}`, {
+        title,
+        legal: config.legal,
+        offlineDays: config.licence.tokenDays,
+        trialDays: config.stripe.trialDays,
+        redditServer: Boolean(config.reddit.pixelId && config.reddit.conversionsToken),
+        site: new URL(config.baseUrl).host,
+      });
     });
   }
 

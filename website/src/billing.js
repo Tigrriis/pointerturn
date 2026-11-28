@@ -25,7 +25,7 @@ const endsAtPeriodEnd = (subscription) => Boolean(subscription.cancel_at_period_
 
 const idOf = (value) => (value && typeof value === 'object' ? value.id : value) || null;
 
-function createBilling({ stripe, db, config, mailer, log = console }) {
+function createBilling({ stripe, db, config, mailer, conversions, log = console }) {
   const enabled = Boolean(stripe && config.stripe.priceId);
   let cached = null;
 
@@ -186,7 +186,46 @@ function createBilling({ stripe, db, config, mailer, log = console }) {
     (trialEnd ? mailer.sendTrialStarted(rows[0].email, { until: trialEnd }) : mailer.sendLicenceActive(rows[0].email)).catch((err) =>
       log.error('[mail] licence email failed:', err.message)
     );
+    // Tell Reddit Ads: a free trial started (nothing paid yet), or a sale.
+    if (trialEnd) {
+      await conversions.report({ type: 'Lead', conversionId: `licence-${rows[0].id}`, user: await redditUser(userId) });
+    } else {
+      const amount = session.amount_total ?? null;
+      const price = amount === null ? await getPrice() : null;
+      await reportPurchase(rows[0].id, {
+        value: amount !== null ? amount / 100 : price ? price.value : null,
+        currency: session.currency || (price ? price.currency : null),
+      });
+    }
     return rows[0].id;
+  }
+
+  // What Reddit can match a customer by: a hash of their email address (made when it is
+  // sent), and the ad click and browser they came by, if they came from Reddit.
+  async function redditUser(userId) {
+    const u = (await db.query('SELECT email, reddit_click_id, reddit_uuid FROM users WHERE id = $1', [userId])).rows[0];
+    return u ? { email: u.email, clickId: u.reddit_click_id, uuid: u.reddit_uuid } : {};
+  }
+
+  // Report a licence's first payment to Reddit Ads, once however many times this is called.
+  async function reportPurchase(licenceId, { value, currency }) {
+    if (!conversions.enabled) return;
+    const { rows } = await db.query(
+      'UPDATE licences SET purchase_reported_at = now() WHERE id = $1 AND purchase_reported_at IS NULL RETURNING user_id',
+      [licenceId]
+    );
+    if (!rows[0]) return;
+    await conversions.report({ type: 'Purchase', conversionId: `licence-${licenceId}`, value, currency, user: await redditUser(rows[0].user_id) });
+  }
+
+  // An invoice was paid. The first one that takes money is the sale: straight away for a
+  // purchase without a trial, or when the free trial ends.
+  async function invoicePaid(invoice) {
+    if (!(invoice.amount_paid > 0)) return;
+    const subscriptionId = idOf(invoice.subscription) || idOf(invoice.parent?.subscription_details?.subscription);
+    if (!subscriptionId) return;
+    const licence = (await db.query('SELECT id FROM licences WHERE stripe_subscription_id = $1', [subscriptionId])).rows[0];
+    if (licence) await reportPurchase(licence.id, { value: invoice.amount_paid / 100, currency: invoice.currency });
   }
 
   async function syncSubscription(subscription) {
@@ -209,6 +248,9 @@ function createBilling({ stripe, db, config, mailer, log = console }) {
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted':
         await syncSubscription(object);
+        break;
+      case 'invoice.paid':
+        await invoicePaid(object);
         break;
       case 'charge.refunded':
         // A full refund of a one-off purchase ends the licence. Subscriptions end when

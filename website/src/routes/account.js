@@ -3,7 +3,7 @@
 const express = require('express');
 const { requireLogin, requireRegion } = require('./site');
 
-module.exports = function account({ config, stripe, licences, billing, downloads, log }) {
+module.exports = function account({ config, db, stripe, licences, billing, downloads, conversions, log }) {
   const router = express.Router();
 
   router.get('/account', requireLogin, async (req, res) => {
@@ -51,6 +51,15 @@ module.exports = function account({ config, stripe, licences, billing, downloads
     if (await licences.usableLicence(req.user.id)) {
       req.session.flash = 'This account already has a licence.';
       return res.redirect('/account');
+    }
+    // The Reddit ad click and browser this purchase follows, if any, for reporting the sale.
+    const ids = conversions.idsFrom(req);
+    if (ids.clickId || ids.uuid) {
+      await db.query('UPDATE users SET reddit_click_id = COALESCE($1, reddit_click_id), reddit_uuid = COALESCE($2, reddit_uuid) WHERE id = $3', [
+        ids.clickId,
+        ids.uuid,
+        req.user.id,
+      ]);
     }
     let checkout;
     try {
