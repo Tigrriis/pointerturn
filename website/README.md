@@ -142,8 +142,8 @@ They were drafted without a lawyer. Have one read them before relying on them.
 
 ## The home page screenshots
 
-The pictures at the top of the home page are in `public/screenshots/`, listed with their
-captions at the top of `src/views/home.ejs`. They are shown one at a time and change every
+The pictures at the top of the home page are in `public/screenshots/`, listed at the top of
+`src/views/home.ejs` with the description each gives to screen readers (its alt text). They are shown one at a time and change every
 five seconds; the dots and the Pause button are in `public/js/site.js`. To add one, crop it to
 4:3 (the others are, so the frame doesn't jump), put it in that folder and add it to the list.
 
