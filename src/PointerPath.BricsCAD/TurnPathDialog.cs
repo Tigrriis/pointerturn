@@ -191,7 +191,7 @@ namespace PointerPath.BricsCAD
 
             _radiusLabel = Caption("Turn radius (m)");
             _radius = Box(60);
-            Row(manoeuvre, _radiusLabel, _radius, Hint("at the outer front wheel"));
+            Row(manoeuvre, _radiusLabel, _radius, Hint("at the front axle, on the outside"));
             _angles = Box(110);
             _angles.Text = "90";
             Row(manoeuvre, Caption("Turn angle(s), degrees"), _angles, Hint("e.g. 90, or 30,60,90,120,150,180"));
@@ -780,7 +780,7 @@ namespace PointerPath.BricsCAD
 
                 if ((c.Mode == TurnPathChoice.ManoeuvreMode.Drive || c.IsSolve) && radius < vehicle.MinTurnRadius - 1e-9)
                 {
-                    problem = $"The {vehicle.Name} can't turn tighter than {Num(vehicle.MinTurnRadius)} m (outer front wheel, AS/NZS 2890.1 B3.1).";
+                    problem = $"The {vehicle.Name} can't turn tighter than {Num(vehicle.MinTurnRadius)} m (AS/NZS 2890.1 B3.1).";
                     return false;
                 }
 

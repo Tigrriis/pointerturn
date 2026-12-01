@@ -284,7 +284,11 @@ namespace PointerPath.Core.Vehicles
         /// <summary>Distance between the wheel centres across an axle (for wheel paths and the turn radius).</summary>
         public double Track { get; set; }
 
-        /// <summary>Minimum turn radius, measured to the outer front wheel (AS/NZS 2890.1 Paragraph B3.1).</summary>
+        /// <summary>
+        /// Minimum turn radius, measured at the front axle on the outside of the turn: to the
+        /// centre of the outer front wheel unless <see cref="RadiusToTyreEdge"/> or
+        /// <see cref="RadiusToBodySide"/> says otherwise (AS/NZS 2890.1 Paragraph B3.1).
+        /// </summary>
         public double MinTurnRadius { get; set; }
 
         /// <summary>
@@ -293,9 +297,17 @@ namespace PointerPath.Core.Vehicles
         /// </summary>
         public bool RadiusToTyreEdge { get; set; }
 
-        /// <summary>How far from the centreline the point of the outer front wheel is that the turn radius is measured to.</summary>
+        /// <summary>
+        /// The turn radius is measured to the outside of the body at the front axle (half the width
+        /// out from the centreline). AS/NZS 2890.1's swept path templates for the B85 and B99
+        /// (Figures B3 to B6) are drawn this way: the car's outer side is the nominated radius from
+        /// the centre of the turn, and the swept paths only match the figures when it is.
+        /// </summary>
+        public bool RadiusToBodySide { get; set; }
+
+        /// <summary>How far from the centreline the point at the front axle is that the turn radius is measured to.</summary>
         [JsonIgnore]
-        public double OuterWheelOffset => Track / 2 + (RadiusToTyreEdge ? WheelWidth / 2 : 0);
+        public double OuterWheelOffset => RadiusToBodySide ? Width / 2 : Track / 2 + (RadiusToTyreEdge ? WheelWidth / 2 : 0);
 
         /// <summary>Manoeuvring clearance added on the inside of the turn (m).</summary>
         public double ClearanceInside { get; set; } = 0.3;
@@ -313,8 +325,9 @@ namespace PointerPath.Core.Vehicles
         public double DepartureAngleDeg { get; set; } = 10;
 
         /// <summary>
-        /// How far behind the rear axle the underside stays at the ground clearance before it rises
-        /// at the departure angle (m). AS 2890.2 Figure A1: 1.0 m for its trucks; a car's rises from the axle.
+        /// How far behind the rearmost axle the underside stays at the ground clearance before it
+        /// rises at the departure angle (m): AS 2890.2 Figure A1, 1.0 m for its trucks. 0 for a car,
+        /// whose underside follows AS/NZS 2890.1 Figure C1 instead: see <see cref="UndersideTemplate"/>.
         /// </summary>
         public double DepartureFlat { get; set; }
 
@@ -376,6 +389,7 @@ namespace PointerPath.Core.Vehicles
             EffectiveWidth = 1.84,
             Track = 1.62,
             MinTurnRadius = 6.3,
+            RadiusToBodySide = true,
             ClearanceInside = 0.3,
             ClearanceOutside = 0.6,
         };
@@ -395,6 +409,7 @@ namespace PointerPath.Core.Vehicles
             EffectiveWidth = 1.77,
             Track = 1.57,
             MinTurnRadius = 5.8,
+            RadiusToBodySide = true,
             ClearanceInside = 0.3,
             ClearanceOutside = 0.3,
         };
@@ -402,22 +417,74 @@ namespace PointerPath.Core.Vehicles
         public static IReadOnlyList<DesignVehicle> Standard => new[] { B99, B85 };
 
         /// <summary>
-        /// The ground clearance template of AS/NZS 2890.1 Figure C1 in the chassis frame: X along
-        /// the vehicle from the rear axle, Z up from the line through the wheel contact points.
-        /// Rear extremity, rear axle, front axle, front extremity; the underside is straight between
-        /// the axles and rises at the departure/approach angles over the overhangs. A truck's stays
-        /// level for <see cref="DepartureFlat"/> behind the rear axle first (AS 2890.2 Figure A1),
-        /// which adds a point there.
+        /// The underside of the vehicle for the ground clearance check, in the chassis frame: X along
+        /// the vehicle from the rear axle (the centre of a rear group), Z up from the line through the
+        /// wheel contact points. From the rear extremity to the front extremity, with a point where
+        /// the slope over an overhang begins.
+        ///
+        /// A car (no <see cref="DepartureFlat"/>) is AS/NZS 2890.1 Figure C1: level at the ground
+        /// clearance between and beyond the axles, until the line through a wheel's contact point at
+        /// the departure (rear) or approach (front) angle rises above it; from there the underside is
+        /// that line. The angles are measured from the ground, as departure and approach angles are,
+        /// so at a 10 degree angle the underside starts rising 0.68 m beyond the axle.
+        ///
+        /// A truck is AS 2890.2 Figure A1: level for <see cref="DepartureFlat"/> behind its rearmost
+        /// axle and then rising at the departure angle; the figure gives no approach angle (0 is
+        /// level to the front).
         /// </summary>
         public (double X, double Z)[] UndersideTemplate(double? groundClearance = null)
         {
             double h = groundClearance ?? GroundClearance;
-            double flat = Math.Max(0, Math.Min(DepartureFlat, RearOverhang));
-            double rear = h + (RearOverhang - flat) * Math.Tan(DepartureAngleDeg * Math.PI / 180);
-            double front = h + FrontOverhang * Math.Tan(ApproachAngleDeg * Math.PI / 180);
-            return flat > 1e-9 && flat < RearOverhang - 1e-9
-                ? new[] { (-RearOverhang, rear), (-flat, h), (0.0, h), (Wheelbase, h), (Wheelbase + FrontOverhang, front) }
-                : new[] { (-RearOverhang, rear), (0.0, h), (Wheelbase, h), (Wheelbase + FrontOverhang, front) };
+            double tanDeparture = Math.Tan(DepartureAngleDeg * Math.PI / 180), tanApproach = Math.Tan(ApproachAngleDeg * Math.PI / 180);
+            var points = new List<(double X, double Z)>();
+
+            // ------------------------------------------------------------------- the rear
+            double rearmost = RearAxlePositions.Min(); // 0, or behind the centre of a rear group
+            if (DepartureFlat > 1e-9)
+            {
+                double from = rearmost - DepartureFlat; // where the slope starts, behind the rearmost axle
+                if (from > -RearOverhang + 1e-9)
+                {
+                    points.Add((-RearOverhang, h + (from + RearOverhang) * tanDeparture));
+                    points.Add((from, h));
+                }
+                else
+                {
+                    points.Add((-RearOverhang, h));
+                }
+            }
+            else
+            {
+                // The departure line through the rearmost wheel's contact point meets the underside here.
+                double meets = tanDeparture > 1e-9 ? rearmost - h / tanDeparture : double.NegativeInfinity;
+                if (meets > -RearOverhang + 1e-9)
+                {
+                    points.Add((-RearOverhang, (rearmost + RearOverhang) * tanDeparture));
+                    points.Add((meets, h));
+                }
+                else
+                {
+                    points.Add((-RearOverhang, h));
+                }
+            }
+
+            points.Add((0.0, h));
+            points.Add((Wheelbase, h));
+
+            // ------------------------------------------------------------------ the front
+            double front = Wheelbase + FrontOverhang;
+            double rises = tanApproach > 1e-9 ? Wheelbase + h / tanApproach : double.PositiveInfinity;
+            if (rises < front - 1e-9)
+            {
+                points.Add((rises, h));
+                points.Add((front, FrontOverhang * tanApproach));
+            }
+            else
+            {
+                points.Add((front, h));
+            }
+
+            return points.ToArray();
         }
 
         /// <summary>Problems with the dimensions, or an empty list.</summary>

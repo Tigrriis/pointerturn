@@ -171,7 +171,7 @@ namespace PointerPath.Core.Tests
             Assert.True(r.WithinMinimumRadius);
             Assert.Empty(r.Warnings);
             // The heading lags the reference point's arc by the steady-state slip angle (about 29 degrees here).
-            double slip = Math.Atan2(v.Wheelbase, rr + v.Track / 2) * 180 / Math.PI;
+            double slip = Math.Atan2(v.Wheelbase, rr + v.OuterWheelOffset) * 180 / Math.PI;
             Assert.Equal(270 - slip, r.NetTurnDeg, 0);
             Assert.InRange(r.MaxSteerAngleDeg, 30, 45);
         }
@@ -490,6 +490,7 @@ namespace PointerPath.Core.Tests
             // The shipped file has the cars the right way round, and nothing that tows.
             TurnPathConventions shipped = Conventions();
             Assert.Empty(shipped.CorrectReversedCars());
+            Assert.Empty(shipped.CorrectCarRadius());
             Assert.Empty(shipped.RemoveVehiclesWithTrailers());
             Assert.Equal(new[] { "B99", "B85", "SRV", "MRV", "HRV", "Service 8.8 m", "Truck 12.5 m" }, shipped.Vehicles.Keys);
             Assert.Equal(0.92, shipped.Vehicle("B85").FrontOverhang);
@@ -516,6 +517,13 @@ namespace PointerPath.Core.Tests
                 Assert.Empty(b85.Validate());
                 Assert.Equal(1.21, saved.Vehicle("My car").FrontOverhang);   // someone's own car is theirs
                 Assert.Empty(saved.CorrectReversedCars());                  // and once is enough
+
+                // Their turn radius goes to the outside of the body, as the standard's templates have it; someone's own car keeps its own.
+                Assert.Equal(new[] { "B85", "B99" }, saved.CorrectCarRadius());
+                Assert.True(b85.RadiusToBodySide && b99.RadiusToBodySide);
+                Assert.Equal(b85.Width / 2, b85.OuterWheelOffset, 9);
+                Assert.False(saved.Vehicle("My car").RadiusToBodySide);
+                Assert.Empty(saved.CorrectCarRadius());
 
                 Assert.Equal(new[] { "Semi" }, saved.RemoveVehiclesWithTrailers());
                 Assert.Equal(new[] { "B85", "B99", "My car" }, saved.Vehicles.Keys);
@@ -567,7 +575,8 @@ namespace PointerPath.Core.Tests
             var tail = Assert.IsType<LineSegment>(req.Path.Segments[2]);
             // The outer (right) front wheel starts the path.
             Assert.Equal(5 + v.Wheelbase, lead.P.X, 9);
-            Assert.Equal(5 - v.Track / 2, lead.P.Y, 9);
+            Assert.Equal(5 - v.OuterWheelOffset, lead.P.Y, 9);
+            Assert.Equal(v.Width / 2, v.OuterWheelOffset, 9); // a car's radius is to the outside of its body (Figures B3 to B6)
             Assert.Equal(2, lead.Length, 9);
             Assert.Equal(6.3, arc.Radius, 9);
             Assert.Equal(Math.PI / 2, arc.Sweep, 9);

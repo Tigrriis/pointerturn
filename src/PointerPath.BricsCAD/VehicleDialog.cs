@@ -30,6 +30,9 @@ namespace PointerPath.BricsCAD
         /// </summary>
         private static readonly string[] Offered = { "B85", "B99", "SRV", "MRV", "HRV" };
 
+        /// <summary>The vehicles the dialogs offer, in the order of their cards.</summary>
+        internal static IReadOnlyList<string> OfferedVehicles => Offered;
+
         private const int ButtonsPerRow = 5;
 
         /// <summary>The units in the Units box, and the setting each is saved as.</summary>

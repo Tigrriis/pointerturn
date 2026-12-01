@@ -715,13 +715,27 @@ namespace PointerPath.BricsCAD
 
         private static readonly char[] InvalidNameChars = { '<', '>', '/', '\\', '"', ':', ';', '?', '*', '|', ',', '=', '`' };
 
-        public BlockResult MakeBlock(IReadOnlyList<string> handles, string name, Point2 basePoint, string? layer)
+        /// <summary>A name as a block can have it: the characters a block name can't hold become dashes.</summary>
+        public static string BlockNameFor(string name)
         {
             string clean = new string(name.Select(ch => Array.IndexOf(InvalidNameChars, ch) >= 0 ? '-' : ch).ToArray()).Trim();
-            if (clean.Length == 0)
+            return clean.Length == 0 ? "Turning path" : clean;
+        }
+
+        /// <summary>Whether the drawing already has a block of this name (as <see cref="BlockNameFor"/> gives it).</summary>
+        public bool HasBlock(string name)
+        {
+            using (Transaction tr = Db.TransactionManager.StartTransaction())
             {
-                clean = "Turning path";
+                var bt = (BlockTable)tr.GetObject(Db.BlockTableId, OpenMode.ForRead);
+                string clean = BlockNameFor(name);
+                return bt.Has(clean) && !bt[clean].IsErased;
             }
+        }
+
+        public BlockResult MakeBlock(IReadOnlyList<string> handles, string name, Point2 basePoint, string? layer)
+        {
+            string clean = BlockNameFor(name);
 
             using (_doc.LockDocument())
             using (Transaction tr = Db.TransactionManager.StartTransaction())

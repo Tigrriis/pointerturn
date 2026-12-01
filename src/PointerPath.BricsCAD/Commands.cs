@@ -17,6 +17,7 @@ namespace PointerPath.BricsCAD
     /// PTDRIVE     drive a design vehicle click by click: the Drive dialog (vehicle, options), then the drawing
     /// PTQDRIVE    the same without the dialog, with the vehicle and settings it was last left with
     /// PTTEMPLATE  draw a turning template: the Turning template dialog (vehicle, angle, direction), then its start
+    /// PTLEGEND    place a vehicle's legend as a block: its side view, dimensions and turning figures
     /// PTLICENCE   sign in with a PointerPath account, see the licence on this computer, or sign out
     /// PTRIBBON    add the PointerPath ribbon tab again (if a workspace change removed it)
     ///
@@ -42,6 +43,9 @@ namespace PointerPath.BricsCAD
 
         [CommandMethod(Group, "PTTEMPLATE", CommandFlags.Modal)]
         public void PtTemplate() => Licensed(doc => TurnPathCommand.Template(doc));
+
+        [CommandMethod(Group, "PTLEGEND", CommandFlags.Modal)]
+        public void PtLegend() => Licensed(doc => LegendCommand.Run(doc));
 
         [CommandMethod(Group, "PTPATH", CommandFlags.Modal)]
         public void PtPath() => Licensed(doc => TurnPathCommand.Run(doc));

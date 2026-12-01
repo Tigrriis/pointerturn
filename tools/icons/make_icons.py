@@ -221,6 +221,35 @@ def clearance(small=False):
     return img
 
 
+def legend(small=False):
+    """A vehicle's legend: the car from the side under a dimension line, and lines of text below."""
+    img, d = canvas()
+    edge = 12 if small else 9
+    line = 16 if small else 11
+    # the dimension over the car, with a tick at each end
+    stroke(d, [(30, 30), (226, 30)], line, GREY)
+    for x in (30, 226):
+        stroke(d, [(x, 14), (x, 50)], line, GREY)
+    # the car: cabin, then body, on its wheels
+    d.rounded_rectangle((84, 64, 184, 116), radius=22, fill=CYAN, outline=CYAN_EDGE, width=edge)
+    d.rounded_rectangle((26, 100, 230, 150), radius=20, fill=CYAN, outline=CYAN_EDGE, width=edge)
+    d.rectangle((92, 102, 176, 114), fill=CYAN)
+    if not small:
+        d.rounded_rectangle((100, 76, 168, 100), radius=9, fill=CYAN_EDGE)
+        d.rectangle((131, 76, 137, 100), fill=CYAN)
+    for cx in (66, 190):
+        d.ellipse((cx - 22, 130, cx + 22, 174), fill=(40, 52, 64, 255))
+        d.ellipse((cx - 8, 144, cx + 8, 160), fill=GREY)
+    # its name and figures
+    stroke(d, [(30, 204), (120, 204)], 22 if small else 18, RED)
+    if small:
+        stroke(d, [(30, 240), (226, 240)], 18, GREY)
+    else:
+        stroke(d, [(160, 204), (226, 204)], 12, GREY)
+        stroke(d, [(30, 238), (226, 238)], 12, GREY)
+    return img
+
+
 def licence(small=False):
     """A key: signing in with an account."""
     img, d = canvas()
@@ -246,6 +275,7 @@ ICONS = {
     "turnsolve": turn_solve,
     "turninout": turn_in_out,
     "turnedit": turn_edit,
+    "legend": legend,
     "clearance": clearance,
     "licence": licence,
 }

@@ -58,7 +58,7 @@ namespace PointerPath.BricsCAD
             }
 
             CadApp.DocumentManager.MdiActiveDocument?.Editor.WriteMessage(
-                "\nPointerPath loaded. Commands: PTDRIVE, PTQDRIVE, PTTEMPLATE, PTLICENCE (or use the PointerPath ribbon tab). " +
+                "\nPointerPath loaded. Commands: PTDRIVE, PTQDRIVE, PTTEMPLATE, PTLEGEND, PTLICENCE (or use the PointerPath ribbon tab). " +
                 "Typed only, while their dialogs are reworked: PTPATH, PTSOLVE, PTINOUT, PTEDIT, PTCLEARANCE." + licence + "\n" +
                 (update.Length > 0 ? update + "\n" : ""));
         }

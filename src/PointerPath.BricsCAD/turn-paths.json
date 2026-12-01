@@ -6,14 +6,20 @@
 //   wheelbase, front_overhang, rear_overhang
 //                             a car's front overhang is the shorter: B85 0.92 and 1.19, B99 0.95 and 1.2
 //   effective_*               the rounded corners that actually bound the swept path
-//   track                     wheel centre to wheel centre (scaled from the figures; the
-//                             standard doesn't dimension it). It only moves the wheel paths and
-//                             sets how the nominated radius (outer front wheel) relates to the body.
-//   min_turn_radius           smallest template radius, at the outer front wheel (B3.1)
+//   track                     wheel centre to wheel centre (scaled from Figure B1; the standard
+//                             doesn't dimension it, and Figure B2 isn't drawn to scale across). It
+//                             only moves the wheel paths
+//   min_turn_radius           smallest template radius (B3.1)
+//   radius_to_body_side       the radius is measured to the outside of the car at the front axle:
+//                             that is how Figures B3 to B6 are drawn (the car's outer side is the
+//                             radius from the centre of the turn), and the swept paths match them
+//                             only when it is. Without it the radius is to the wheel's centre
 //   clearance_inside/outside  B3.2: 300 mm manoeuvring both sides; B99 adds 300 mm circulation
 //                             clearance on the outside
 //   ground_clearance          Appendix C / B5: 120 mm under the body between the axles
-//   approach/departure_angle  B5: the underside rises at 10 degrees over the overhangs
+//   approach/departure_angle  B5: 10 degrees. As in Figure C1 the angle is from the ground at the
+//                             wheel: the underside stays at 120 mm until that line rises above it,
+//                             0.68 m beyond the axle, and is 0.21 m up at the B99's rear extremity
 // Add your own vehicles (a service vehicle, say) as more entries with the same fields.
 //
 // SRV, MRV and HRV (AS 2890.2-2002, Parking facilities: Off-street commercial vehicle facilities;
@@ -27,7 +33,7 @@
 //                             roadways add 300 mm on the outside of the curve (set 0.6 in the dialog)
 //   ground_clearance, departure_angle, departure_flat
 //                             Figure A1: 150 mm under the body, level for 1.0 m behind the rear
-//                             axle and then rising at 10 degrees. The figure gives no approach
+//                             axle (the rearmost, on the HRV) and then rising at 10 degrees. The figure gives no approach
 //                             angle, so the front overhang is taken as level (0). The extra height
 //                             it shows mid-wheelbase (20, 50 and 90 mm) is left out, which is the safe side
 // Not dimensioned in the figures (they don't move the swept path): tyres drawn flush with the body,
@@ -67,6 +73,7 @@
       "effective_width": 1.84,
       "track": 1.62,
       "min_turn_radius": 6.3,
+      "radius_to_body_side": true,
       "clearance_inside": 0.3,
       "clearance_outside": 0.6,
       "ground_clearance": 0.12,
@@ -87,6 +94,7 @@
       "effective_width": 1.77,
       "track": 1.57,
       "min_turn_radius": 5.8,
+      "radius_to_body_side": true,
       "clearance_inside": 0.3,
       "clearance_outside": 0.3,
       "ground_clearance": 0.12,

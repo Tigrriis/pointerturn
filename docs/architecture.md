@@ -43,7 +43,8 @@ way out. Nothing in between knows what the drawing is drawn in.
   combinations are kept in `tests/PointerPath.Core.Tests/articulated-vehicles.json`. To bring them
   back, move them into `turn-paths.json` and take that call out of `PointerPathSettings`.
 - **Vehicles** (`DesignVehicle`, `TrailerUnit`): dimensions, axle groups, the minimum turn radius
-  (measured at the outer front wheel), clearances and any trailers. They are data in
+  (measured at the front axle on the outside of the turn: to the wheel's centre, its tyre's
+  outer edge or the body's side, as the vehicle's standard has it), clearances and any trailers. They are data in
   `turn-paths.json`; B99 and B85 are also built in as a fallback.
 - **Simulation** (`TurnPathSimulator`): a kinematic bicycle model. A reference point on the vehicle
   follows the path and the rear axle tracks in behind it with no side slip. Each trailer is dragged
@@ -160,6 +161,8 @@ worked through the list below, and nothing has been run in AutoCAD. In this orde
 4. **`PTPATH`, follow and drive**: along a polyline, then click by click, with the live preview.
    Then **`PTDRIVE`**: each vehicle button, both tick boxes (the wheels one goes red), Draw settings
    and Units; close and reopen it to see the choices kept; and **`PTQDRIVE`** drives with them.
+   Then **`PTLEGEND`**: one vehicle's legend, then every vehicle's in a row, in a metre and a
+   millimetre drawing; place the same one twice and check the second is the same block.
    Then **`PTTEMPLATE`**: a 90 degree turn left, a fan of angles to the right, and the straight
    lengths; the vehicle chosen there is the one Drive then opens on.
 5. **`PTSOLVE` and `PTINOUT`**: between kerb lines on a named layer, with and without the boundary
