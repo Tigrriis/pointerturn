@@ -341,7 +341,7 @@ namespace PointerPath.BricsCAD
             }
         }
 
-        private static TurnPathConventions LoadConventions(Editor ed, out string savePath)
+        internal static TurnPathConventions LoadConventions(Editor ed, out string savePath)
         {
             PointerPathSettings settings = PointerPathSettings.Load();
             TurnPathConventions? conventions = settings.LoadTurnPathConventions(out string? loadError, out List<string> notes);

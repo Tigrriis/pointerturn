@@ -177,6 +177,7 @@ done so far:
 | `PTDRIVE` | Drive | Drive a design vehicle click by click: choose the vehicle and what to check in a small dialog, press **GO**, then click where it goes. See [Drive](#drive). |
 | `PTQDRIVE` | Quick drive | The same without the dialog: straight to the drawing, with the vehicle and settings Drive was last left with. |
 | `PTTEMPLATE` | Template | Draw a turning template: choose the vehicle, the turn angle and left or right in a small dialog, press **GO**, then pick the start point and direction. See [Template](#template). |
+| `PTLEGEND` | Legend | Place a vehicle's legend as a block: its side view with the length, front overhang and wheelbase dimensioned, and its width, track, turn radius and steering angle. See [Legend](#legend). |
 | `PTLICENCE` | Licence | Sign in with your PointerPath account, see the licence on this computer, or sign out. `PTLICENSE` works too. See [Licence](#licence). |
 | `PTRIBBON` | | Add the PointerPath ribbon tab again, if a workspace change removed it. |
 
@@ -277,6 +278,29 @@ direction of travel, as described for **Standard turn template** in the table be
 the vehicle's minimum radius, measured at the outer front wheel. These choices are kept too, so the
 dialog opens as you left it. A larger radius, other clearances and the conflict check are in
 `PTPATH`.
+
+## Legend
+
+`PTLEGEND` (ribbon: **Vehicles > Legend**) places a vehicle's legend beside its turning paths:
+choose the vehicle, press **GO**, and pick where the legend's lower left corner goes. Tick **Every
+vehicle, in a row** for all five, side by side from that point.
+
+A legend is:
+
+- **The vehicle from the side**, front to the left, with its **overall length** dimensioned above
+  and its **front overhang** and **wheelbase** below. Its length, overhangs, wheelbase and wheels
+  are the vehicle's; its height and outline are a typical sedan's, wagon's or truck's, since the
+  design vehicles are defined in plan.
+- **Its name**, and a table in metres: **width**, **track**, **turn radius** (the minimum, as the
+  turning paths use) and **steering angle** (how far the front wheels turn at that radius).
+
+It is drawn at full size, like the turning paths, with its text sized from `text_height` in
+`turn-paths.json`. The outline and wheels go on the vehicle outline layer, and the dimensions and
+text on the label layer (both in **Draw settings...**).
+
+Each vehicle's legend is a block, `<vehicle> legend`, on the block layer. The first one placed in
+a drawing is drawn and made into the block; after that the same block is inserted again. To have
+it drawn afresh after changing a vehicle or the text height, rename or purge the block first.
 
 ## Turning paths
 

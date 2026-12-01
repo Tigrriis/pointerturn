@@ -19,7 +19,7 @@ namespace PointerPath.BricsCAD
 {
     /// <summary>
     /// Adds a "PointerPath" tab to the BricsCAD ribbon, with two panels:
-    ///   Vehicles: Drive | Quick drive | Template
+    ///   Vehicles: Drive | Quick drive | Template | Legend
     ///   Account:  Licence
     /// Solve turn, In and out, Edit path and Clearance are off the ribbon until they have their
     /// simplified dialogs (see <see cref="ShowLaterCommands"/>); typed, they work as before.
@@ -111,6 +111,7 @@ namespace PointerPath.BricsCAD
                 vehicles.Items.Add(Button("Drive", "PTDRIVE", "Drive a design vehicle click by click (AS/NZS 2890.1 B85 and B99 cars, AS 2890.2 SRV, MRV and HRV trucks): choose the vehicle, then click where it goes next; a click behind it reverses", "drive", large: true));
                 vehicles.Items.Add(Button("Quick drive", "PTQDRIVE", "Drive straight away, with the vehicle and settings Drive was last left with", "quickdrive", large: true));
                 vehicles.Items.Add(Button("Template", "PTTEMPLATE", "Draw a design vehicle's turning template: choose the vehicle, the turn angle and left or right, then pick the start point and direction", "turnpath", large: true));
+                vehicles.Items.Add(Button("Legend", "PTLEGEND", "Place a design vehicle's legend as a block: its side view with the length, front overhang and wheelbase dimensioned, and its width, track, turn radius and steering angle", "legend", large: true));
                 if (ShowLaterCommands)
                 {
                     vehicles.Items.Add(Button("Solve turn", "PTSOLVE", "Work out a multi-point turn (2 points): pick where a car or rigid truck starts and where it ends up, and the movements between the kerbs, walls and columns on the solve boundary layers are found and drawn", "turnsolve", large: true));
