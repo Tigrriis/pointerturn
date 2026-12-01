@@ -385,11 +385,15 @@ namespace PointerPath.Core.Vehicles
 
             double min = double.MaxValue, minD = rear, minZ = rearZ;
             double d0 = underside[0].Chainage, d1 = underside[underside.Length - 1].Chainage;
+            bool Between(double d) => d >= Math.Min(rear, front) - 1e-9 && d <= Math.Max(rear, front) + 1e-9;
             foreach (double d in SamplePoints(profile, d0, d1))
             {
                 double ground = profile.LevelAt(d);
                 double gap = Interpolate(underside, d) - ground;
-                if (gap < min)
+
+                // The underside is level beyond the axles too, so the same gap can be found there:
+                // between the axles is the place to name then.
+                if (gap < min - 1e-9 || (gap < min + 1e-9 && Between(d) && !Between(minD)))
                 {
                     min = gap;
                     minD = d;
@@ -627,7 +631,9 @@ namespace PointerPath.Core.Vehicles
                         }
 
                         double gap = Interpolate(underside, alongs[i]) - g;
-                        if (gap < min)
+                        bool between = alongs[i] >= -1e-9 && alongs[i] <= v.Wheelbase + 1e-9;
+                        bool minBetween = alongs[minI] >= -1e-9 && alongs[minI] <= v.Wheelbase + 1e-9;
+                        if (gap < min - 1e-9 || (gap < min + 1e-9 && between && !minBetween))
                         {
                             min = gap;
                             minI = i;

@@ -76,13 +76,15 @@ namespace PointerPath.Core.Tests
             Assert.InRange(half.TightestRadius, radius, radius + 0.1);
             Assert.False(Turn(v, radius - 0.6, 180).WithinMinimumRadius);
 
-            // Figure A1: 150 mm under the body, level for a metre behind the rear axle, then up at 10 degrees.
+            // Figure A1: 150 mm under the body, level for a metre behind the rear axle (the rearmost:
+            // the HRV's pair is 1.4 m apart, so 0.7 m behind the centre of the pair), then up at 10 degrees.
+            double rearmost = rearAxles == 2 ? -0.7 : 0;
             (double X, double Z)[] under = v.UndersideTemplate();
             Assert.Equal(5, under.Length);
-            Assert.Equal((-1.0, 0.15), under[1]);
+            Assert.Equal((rearmost - 1.0, 0.15), (Math.Round(under[1].X, 9), under[1].Z));
             Assert.Equal((0.0, 0.15), under[2]);
             Assert.Equal(-rear, under[0].X, 9);
-            Assert.Equal(0.15 + (rear - 1) * Math.Tan(10 * Math.PI / 180), under[0].Z, 9);
+            Assert.Equal(0.15 + (rear + rearmost - 1) * Math.Tan(10 * Math.PI / 180), under[0].Z, 9);
             Assert.Equal((wheelbase + front, 0.15), (under[4].X, Math.Round(under[4].Z, 9)));
         }
 
@@ -108,9 +110,12 @@ namespace PointerPath.Core.Tests
             centre.RadiusToTyreEdge = false;
             Assert.Equal(c.Vehicle("MRV").RearAxleRadius(10) + 0.125, centre.RearAxleRadius(10), 9);
 
-            // The cars and the Austroads trucks are measured as before, and a car's underside still rises from the axle.
+            // The cars are measured to the outside of the body and the Austroads trucks to the wheel's centre;
+            // a car's underside is Figure C1's, level beyond each axle before it rises.
             Assert.All(new[] { "B99", "B85", "Service 8.8 m", "Truck 12.5 m" }, n => Assert.False(c.Vehicle(n).RadiusToTyreEdge));
-            Assert.Equal(4, c.Vehicle("B85").UndersideTemplate().Length);
+            Assert.All(new[] { "B99", "B85" }, n => Assert.True(c.Vehicle(n).RadiusToBodySide));
+            Assert.All(new[] { "SRV", "MRV", "HRV", "Service 8.8 m", "Truck 12.5 m" }, n => Assert.False(c.Vehicle(n).RadiusToBodySide));
+            Assert.Equal(6, c.Vehicle("B85").UndersideTemplate().Length);
         }
 
         [Fact]

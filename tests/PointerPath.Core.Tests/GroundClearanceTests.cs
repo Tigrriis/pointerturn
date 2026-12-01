@@ -27,22 +27,31 @@ namespace PointerPath.Core.Tests
         [Fact]
         public void TemplateMatchesFigureC1()
         {
+            // Figure C1: 120 mm under the body, level until the line from a wheel's contact point at
+            // 10 degrees rises above it (0.12 / tan 10 = 0.68 m beyond the axle), then that line.
+            double t10 = Math.Tan(10 * Math.PI / 180), beyond = 0.12 / t10;
             DesignVehicle v = DesignVehicle.B99;
             (double X, double Z)[] t = v.UndersideTemplate();
-            Assert.Equal(4, t.Length);
+            Assert.Equal(6, t.Length);
             Assert.Equal(-1.2, t[0].X, 9);                        // rear extremity: 1200 behind the rear axle
-            Assert.Equal(0.12, t[1].Z, 9);                        // 120 mm at the rear axle
-            Assert.Equal(3.05, t[2].X, 9);                        // front axle
-            Assert.Equal(0.12, t[2].Z, 9);
-            Assert.Equal(4.0, t[3].X, 9);                         // front extremity: 950 ahead of the front axle
-            Assert.Equal(0.12 + 0.95 * Math.Tan(10 * Math.PI / 180), t[3].Z, 9);
-            Assert.Equal(0.12 + 1.2 * Math.Tan(10 * Math.PI / 180), t[0].Z, 9);
+            Assert.Equal(1.2 * t10, t[0].Z, 9);                   // 0.21 m up: Figure C1 measures 0.21
+            Assert.Equal((-beyond, 0.12), (t[1].X, Math.Round(t[1].Z, 9)));
+            Assert.Equal((0.0, 0.12), t[2]);                      // 120 mm at the rear axle
+            Assert.Equal((3.05, 0.12), t[3]);                     // and at the front axle
+            Assert.Equal(3.05 + beyond, t[4].X, 9);
+            Assert.Equal(4.0, t[5].X, 9);                         // front extremity: 950 ahead of the front axle
+            Assert.Equal(0.95 * t10, t[5].Z, 9);
 
             // The B85: 920 front, 2800 wheelbase, 1190 rear.
             (double X, double Z)[] b85 = DesignVehicle.B85.UndersideTemplate();
             Assert.Equal(-1.19, b85[0].X, 9);
-            Assert.Equal(2.8 + 0.92, b85[3].X, 9);
-            Assert.Equal(0.08, DesignVehicle.B85.UndersideTemplate(0.08)[1].Z, 9);
+            Assert.Equal(2.8 + 0.92, b85[b85.Length - 1].X, 9);
+
+            // A lower clearance is level for less: the line meets it sooner.
+            (double X, double Z)[] low = DesignVehicle.B85.UndersideTemplate(0.08);
+            Assert.Equal(-0.08 / t10, low[1].X, 9);
+            Assert.Equal(0.08, low[1].Z, 9);
+            Assert.Equal(1.19 * t10, low[0].Z, 9);                // the extremity doesn't move
         }
 
         [Fact]
@@ -101,39 +110,46 @@ namespace PointerPath.Core.Tests
         [Fact]
         public void RampAgainstTheApproachAngle()
         {
-            // The underside rises at 10 degrees (17.6 %) from 120 mm at the front axle, so with the
-            // wheels still on the flat a ramp grounds the 0.95 m front overhang once it is steeper than
-            // (0.12 + 0.95 tan 10) / 0.95 = 30.3 %.
+            // With the front wheels at the foot of a ramp, the front overhang reaches over it. The
+            // underside is 120 mm up until the 10 degree line from the wheel rises above it, so the
+            // closest it gets is where they meet: a gap of 0.12 (1 - grade / tan 10). A ramp steeper
+            // than tan 10 = 17.6 % grounds the overhang: that is what a 10 degree approach angle means.
+            // Climbing on, the rear overhang tilts into the flat behind by the same amount.
             DesignVehicle v = DesignVehicle.B99;
-            GroundClearanceResult gentle = GroundClearanceChecker.CheckProfile(Ramp(0.25), v);
+            double t10 = Math.Tan(10 * Math.PI / 180);
+            GroundClearanceResult gentle = GroundClearanceChecker.CheckProfile(Ramp(0.15), v, step: 0.02);
             Assert.True(gentle.Passes);
-            // The tightest it gets is at the other end: the 1.2 m rear overhang, tilted into the flat
-            // as the rear wheels start up the ramp, which would ground beyond (0.12 + 1.2 tan 10) / 1.2 = 27.6 %.
-            Assert.Equal(0.12 + 1.2 * (Math.Tan(10 * Math.PI / 180) - 0.25), gentle.WorstForward!.MinGap, 2);
+            Assert.Equal(0.12 * (1 - 0.15 / t10), gentle.WorstForward!.MinGap, 2);
 
-            GroundClearanceResult steep = GroundClearanceChecker.CheckProfile(Ramp(0.35), v);
+            GroundClearanceResult steep = GroundClearanceChecker.CheckProfile(Ramp(0.2), v);
             Assert.False(steep.Passes);
             Assert.Contains(steep.Groundings, g => g.Part == "front overhang" && g.Forward);
             Assert.Contains(steep.Groundings, g => g.Part == "rear overhang" && !g.Forward); // reversing down the same ramp
 
-            // It grounds worst where the rear overhang hangs back over the flat: at the foot of the ramp.
+            // It grounds at the foot of the ramp.
             ClearancePosition w = steep.WorstForward!;
             Assert.InRange(w.GapChainage, 18.5, 20.5);
-            Assert.True(w.GapChainage < w.FrontChainage);
 
-            // A vehicle with more clearance (or a lower required clearance) passes.
-            Assert.True(GroundClearanceChecker.CheckProfile(Ramp(0.35), v, groundClearance: 0.3).Passes);
+            // Just under the angle it passes, with less to spare the lower the vehicle sits.
+            Assert.True(GroundClearanceChecker.CheckProfile(Ramp(0.16), v).Passes);
+            Assert.True(GroundClearanceChecker.CheckProfile(Ramp(0.16), v, groundClearance: 0.05).MinGap < GroundClearanceChecker.CheckProfile(Ramp(0.16), v).MinGap);
         }
 
         [Fact]
         public void DipCatchesTheOverhangFromBothDirections()
         {
-            // A gutter dip: 1 m wide, 100 mm deep, in otherwise flat ground.
-            GroundProfile dip = Profile((0, 5), (10, 5), (10.5, 4.9), (11, 5), (21, 5));
-            GroundClearanceResult r = GroundClearanceChecker.CheckProfile(dip, DesignVehicle.B85, step: 0.02);
-            Assert.True(r.Passes); // a 100 mm dip under a 2.8 m wheelbase is fine
-            Assert.True(r.MinGap < 0.12);
-            Assert.True(r.MinGap > 0);
+            // A gutter dip, 1 m wide, in otherwise flat ground. With a front wheel at its bottom the
+            // car pitches nose down, and the level underside just ahead of that wheel meets the far
+            // side of the dip as it climbs out: 80 mm deep is fine for the B85, 100 mm just grounds it.
+            GroundProfile Dip(double depth) => Profile((0, 5), (10, 5), (10.5, 5 - depth), (11, 5), (21, 5));
+            GroundClearanceResult shallow = GroundClearanceChecker.CheckProfile(Dip(0.08), DesignVehicle.B85, step: 0.02);
+            Assert.True(shallow.Passes);
+            Assert.InRange(shallow.MinGap, 0.005, 0.12);
+
+            GroundClearanceResult deep = GroundClearanceChecker.CheckProfile(Dip(0.1), DesignVehicle.B85, step: 0.02);
+            Assert.False(deep.Passes);
+            Assert.Contains(deep.Groundings, g => g.Part == "front overhang" && g.Forward);
+            Assert.Contains(deep.Groundings, g => g.Part == "rear overhang" && !g.Forward);
         }
 
         [Fact]
@@ -189,7 +205,7 @@ namespace PointerPath.Core.Tests
             Assert.Contains(drafted, d => d.Group == "labels" && ((TextSpec)d.Spec).Text.Contains("GROUNDS"));
             Assert.All(drafted.Where(d => d.Group == "clearance_fail"), d => Assert.Equal(c.Layers.ClearanceFail, d.Spec.Layer));
             // The template sits on the exaggerated plot: its wheel at chainage ~18.5 is drawn at Y = level * 10.
-            var undersides = drafted.Where(d => d.Spec is PolylineSpec p && !p.Closed && p.Points.Count == 4).Select(d => (PolylineSpec)d.Spec).ToList();
+            var undersides = drafted.Where(d => d.Spec is PolylineSpec p && !p.Closed && p.Points.Count == 6).Select(d => (PolylineSpec)d.Spec).ToList();
             Assert.Equal(2, undersides.Count);
             Assert.All(undersides, u => Assert.True(u.Points.All(p => p.Y > 10 && p.Y < 25)));
 
@@ -238,7 +254,7 @@ namespace PointerPath.Core.Tests
             // Both sides see the same ramp: same gap.
             Assert.Equal(r.LeftSide.Worst!.MinGap, r.RightSide.Worst!.MinGap, 6);
 
-            PathClearanceResult ok = GroundClearanceChecker.CheckAlongPath(StraightDrive(v), RampSurface(0.25), 0.1);
+            PathClearanceResult ok = GroundClearanceChecker.CheckAlongPath(StraightDrive(v), RampSurface(0.15), 0.1);
             Assert.True(ok.Passes);
             Assert.Contains("OK", ok.Summary());
         }

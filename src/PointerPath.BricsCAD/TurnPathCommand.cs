@@ -962,7 +962,7 @@ namespace PointerPath.BricsCAD
             {
                 n++;
                 TurnPathResult result = leg.Result;
-                string tightest = double.IsInfinity(result.TightestRadius) ? "straight" : $"tightest turn R {result.TightestRadius:0.00} m at the outer front wheel";
+                string tightest = double.IsInfinity(result.TightestRadius) ? "straight" : $"tightest turn R {result.TightestRadius:0.00} m at the front axle, outside";
                 string name = leg.Description != null ? $"Leg {n} ({leg.Description})" : leg.Label;
                 string folds = result.Trailers.Count > 0 ? $", sharpest fold between units {result.MaxArticulationDeg:0} deg" : "";
                 ed.WriteMessage($"\n  {name}: path {result.PathLength:0.0} m, net turn {result.NetTurnDeg:0} deg, {tightest} (minimum {v.MinTurnRadius:0.0} m)" +

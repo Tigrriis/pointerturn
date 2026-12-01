@@ -42,8 +42,8 @@ This is a first cut as a separate add-in, not a finished product.
 | AutoCAD add-in | The same source, compiled against Autodesk's AutoCAD 2021 and AutoCAD 2025 APIs: it builds clean for both. **Not yet run in AutoCAD.** Reading Civil 3D surfaces is written from the API reference and untried |
 | Installer | Built on Windows and used to install into a real BricsCAD V26, which then loaded the add-in. Under Wine, against stand-in registry keys: install for all users and for one user, upgrade, uninstall, and the BricsCAD registry entries. **On Windows, upgrading and uninstalling have not been tried, nor has BricsCAD V24 or V25, or AutoCAD.** Not code-signed |
 | Licence check | Unit-tested, and used for real once: a licensed build signed in from BricsCAD against the live website, and the commands then ran. **Not yet seen inside the CAD program: the daily refresh, signing out, the computer limit and a licence running out. Nothing has been run in AutoCAD.** Only the installer's build asks for a licence; a build from source doesn't: see [docs/licensing.md](docs/licensing.md) |
-| Cars (B85, B99) | Front and rear overhangs corrected to AS/NZS 2890.1: they were first shipped back to front. The B85's (920 front, 1190 rear) are confirmed against a published copy of the template; the B99's (950 front, 1200 rear) and both cars' effective overhangs follow the same correction and **should be checked against Figures B1 and B2** |
-| Commercial vehicles (SRV, MRV, HRV) | Entered from AS 2890.2-2002 Table 2.1 and Figures 2.1 and A1, and their turns checked against its templates (Figures 5.1 to 5.3). **Not compared with the 2018 edition** |
+| Cars (B85, B99) | Checked against AS/NZS 2890.1:2004: the dimensions against Figures B1 and B2, the swept paths against the templates of Figures B3 to B6 (they lie on the printed lines at every angle, with the radius measured as the standard's templates measure it, see [Turning paths](#turning-paths)), and the ground clearance template against Figure C1. The track isn't dimensioned in the standard: Figure B1 scales to 1.60 m (1.62 is used), and Figure B2 isn't drawn to scale across its width |
+| Commercial vehicles (SRV, MRV, HRV) | Checked against AS 2890.2-2002: the dimensions against Table 2.1 and Figure 2.1, the turns against its templates (Figures 5.1 to 5.3: they match, except the HRV's inside line as it straightens after a turn of 120 degrees or more, up to about 0.3 m out), and the ground clearance template against Figure A1. **Not compared with the 2018 edition** |
 | Austroads vehicles | Entered from the dimension drawings in AP-G34-23. **Not yet compared against the published turning templates.** Vehicles with trailers are switched off for now |
 
 See [docs/architecture.md](docs/architecture.md) for the design, and "First things to test" there.
@@ -275,7 +275,7 @@ a default, vehicle outlines along the path and the label text height are read by
 
 **GO** then asks for the start point (the centre of the rear axle of the parked vehicle) and the
 direction of travel, as described for **Standard turn template** in the table below. The turn is at
-the vehicle's minimum radius, measured at the outer front wheel. These choices are kept too, so the
+the vehicle's minimum radius, measured as the standard measures it (see the table below). These choices are kept too, so the
 dialog opens as you left it. A larger radius, other clearances and the conflict check are in
 `PTPATH`.
 
@@ -308,7 +308,7 @@ it drawn afresh after changing a vehicle or the text height, rename or purge the
 
 | Manoeuvre | What you pick | What it does |
 |---|---|---|
-| **Standard turn template** | Start point (centre of the rear axle of the parked car) and the direction of travel | A single turn at the nominated radius, measured at the outer front wheel as in Paragraph B3.1 (default the vehicle's minimum: B99 6.3 m, B85 5.8 m), through the turn angle(s) you enter (`90`, or `30,60,90,120,150,180` for a fan like Figures B3 to B6), left or right, with straight travel before and after. |
+| **Standard turn template** | Start point (centre of the rear axle of the parked car) and the direction of travel | A single turn at the nominated radius (default the vehicle's minimum, Paragraph B3.1: B99 6.3 m, B85 5.8 m), measured to the outside of the car at the front axle: that is how the standard's templates, Figures B3 to B6, are drawn (the car's outer side starts the turn at the radius from its centre), and the swept paths match them only when it is, through the turn angle(s) you enter (`90`, or `30,60,90,120,150,180` for a fan like Figures B3 to B6), left or right, with straight travel before and after. |
 | **Follow a line, arc or polyline** | The curve, near the end the vehicle starts from | Drives the vehicle along it, forwards (the front axle centre follows the line, the rear axle tracks in behind) or in reverse (the rear axle follows the line). Use it to check a driveway, ramp or aisle you have already drawn. |
 | **Drive** | The start point (the centre of the front axle) and direction, then where the vehicle goes next, click by click | Each click is a destination. The car drives there on one arc when that arc is no tighter than the turn radius; otherwise it turns at the turn radius until it points at the destination, then drives straight (the **Drive turns** option makes it always do the latter). A click ahead goes forward, a click behind reverses. With **arrival direction** on (a dialog tick box, or `D` while driving), a second pick sets which way the car faces at the destination, and the leg becomes turn, straight, turn so it arrives exactly on that heading: square into a bay, parallel to an aisle. A point inside the turning circle is tighter than the car can turn: the preview shows the car at the nearest place it can get to instead, straight out on the edge of the circle, and a click puts it there (the command line says how far that is from the click). A leg never turns more than a half turn, so beside or behind where it sets off from there is nothing to show: drive past and reverse. Driving on forwards, a leg starts with the front wheels as the last leg left them, so a turn clicked in several legs is the same turn as one click at its end; after a reverse, and at the start, the wheels are straight and the lock winds on as the car rolls. With **Turn wheels when stationary** ticked, the wheels are instead set before each forward move, so every leg is on its turning circle from the first metre: tighter, and how a tight manoeuvre is usually driven, but it is steering on the spot at each click. Every leg keeps its own swept path, so a three-point turn is three clicks. `U` takes back the last leg, Enter finishes. |
 
@@ -392,16 +392,20 @@ and Figure 2.1:
 | **HRV** | 12.5 x 2.5 | 2.4, 6.6, 3.5; two rear axles 1.4 m apart | 12.5 m |
 
 - **The radius is to the outside edge of the outer front tyre**, which is how the standard defines its design
-  turning radius (Clause 1.4.22), not to the wheel's centre as for the cars and the Austroads trucks. A vehicle
-  says which with `radius_to_tyre_edge`.
+  turning radius (Clause 1.4.22), not to the wheel's centre as for the Austroads trucks. A vehicle
+  says which with `radius_to_tyre_edge` (and a car, measured to the outside of its body, with
+  `radius_to_body_side`).
 - **Clearances** default to 300 mm on both sides (Clause 5.4, low speed manoeuvres: the broken lines on the
   standard's templates). On access driveways and circulation roadways the standard adds another 300 mm on the
   outside of the curve: set the outside clearance to 0.6 in the dialog.
-- **Ground clearance** follows Figure A1: 150 mm under the body, level for 1.0 m behind the rear axle and then
-  rising at 10 degrees. The figure dimensions no approach angle, so the front overhang is taken as level, and
+- **Ground clearance** follows Figure A1: 150 mm under the body, level for 1.0 m behind the rear axle (the
+  rearmost one, on the HRV) and then rising at 10 degrees. The figure dimensions no approach angle, so the front overhang is taken as level, and
   the extra height it shows mid-wheelbase is left out; both are on the safe side.
 - **Checked against the standard**: a turn drawn at the design radius lies on the swept path of Figures 5.1,
-  5.2 and 5.3 at every angle from 30 to 180 degrees, to the thickness of the printed line. The swept circles
+  5.2 and 5.3 at every angle from 30 to 180 degrees, to the thickness of the printed line, with one
+  exception: after the HRV's turns of 120 degrees and more, the inside line of its swept path, as the
+  truck straightens up, runs up to about 0.3 m outside the figure's by the end of the exit. Its turns
+  match; the difference is in how its pair of rear axles is modelled while it straightens. The swept circles
   that follow from the dimensions are 15.43, 21.66 and 27.83 m against Table 2.1's 15.3, 21.6 and 27.8.
 - Figure 5.1 labels the SRV's rear overhang 1.05; Figures 2.1 and A1 give 1.55, the length only adds up with
   1.55, and Figure 5.1 itself is drawn with 1.55.
@@ -421,7 +425,7 @@ Turning Path Templates Guide* (AP-G34-23, Edition 4.0):
 | **Service 8.8 m** | Figure 2.3, service vehicle | 2.3 rear overhang, 5.0 wheelbase, 1.5 front overhang | 9 m |
 | **Truck 12.5 m** | Figure 2.4, single unit truck/bus | 3.45, 6.85, 2.2; two rear axles | 12.5 m |
 
-Both are 2.5 m wide. As for the cars, the radius is measured at the outer front wheel, which is how the guide
+Both are 2.5 m wide. The radius is measured to the centre of the outer front wheel, which is how the guide
 measures its templates. They default to 0.5 m clearance on both sides (Section 3.4.1: 0.5 m from the swept
 path to kerbs, edge lines and objects). The guide's usual choices (Table 2.3): the single unit truck at
 12.5 m for collector streets, the service vehicle at 9 m for local residential streets. The track widths
@@ -563,8 +567,10 @@ this version carry no settings and can't be edited: draw them again.
 ### Ground clearance (Appendix C)
 
 `PTCLEARANCE` checks that the car's underside clears a grade change: a
-ramp, hump, dip or gutter. The template is Figure C1: 120 mm clearance under the body between the axles,
-and an underside rising at the 10° approach and departure angles over the overhangs (Paragraph B5). It is
+ramp, hump, dip or gutter. The template is Figure C1: the underside 120 mm above the line through the
+wheels, between the axles and beyond them, until the 10° approach and departure lines (Paragraph B5), drawn
+from the ground at each wheel, rise above it; over the rest of each overhang it is those lines. So a ramp
+steeper than 17.6 % (tan 10°) grounds a car's overhang, and the B99's rear extremity is 0.21 m up. It is
 placed with both wheels on the ground and slid along in small steps; it must never fall below the ground.
 
 - **2D, on a plotted long section**: select the plotted profile polyline and give its vertical exaggeration

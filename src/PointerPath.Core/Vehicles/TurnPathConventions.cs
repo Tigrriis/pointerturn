@@ -231,6 +231,33 @@ namespace PointerPath.Core.Vehicles
         }
 
         /// <summary>
+        /// Measures the turn radius of the B85 and B99 to the outside of the body, as AS/NZS 2890.1's
+        /// templates have it, where a copy of the conventions saved before that was corrected still
+        /// has it to the wheel's centre. Only cars with the standard's dimensions (wheelbase,
+        /// overhangs and width) whose radius isn't set to be measured some other way are changed:
+        /// call it after <see cref="CorrectReversedCars"/>.
+        /// Returns the names of the vehicles corrected.
+        /// </summary>
+        public List<string> CorrectCarRadius()
+        {
+            var standard = new[] { (Wheelbase: 2.8, Front: 0.92, Rear: 1.19, Width: 1.87), (Wheelbase: 3.05, Front: 0.95, Rear: 1.2, Width: 1.94) };
+            bool Same(double a, double b) => Math.Abs(a - b) < 1e-6;
+            var corrected = new List<string>();
+            foreach (KeyValuePair<string, DesignVehicle> kv in Vehicles)
+            {
+                DesignVehicle v = kv.Value;
+                if (!v.RadiusToBodySide && !v.RadiusToTyreEdge && !v.IsArticulated
+                    && standard.Any(s => Same(v.Wheelbase, s.Wheelbase) && Same(v.FrontOverhang, s.Front) && Same(v.RearOverhang, s.Rear) && Same(v.Width, s.Width)))
+                {
+                    v.RadiusToBodySide = true;
+                    corrected.Add(kv.Key);
+                }
+            }
+
+            return corrected;
+        }
+
+        /// <summary>
         /// Takes out the vehicles that tow trailers, and returns their names. Trailers are switched
         /// off in the add-in until the turning of rigid vehicles is settled; the engine still has
         /// them, for when they come back.

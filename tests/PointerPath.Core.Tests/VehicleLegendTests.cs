@@ -39,7 +39,7 @@ namespace PointerPath.Core.Tests
             Assert.Contains("B85", texts);
             Assert.Contains("metres", texts);
             Assert.Equal(new[] { "Width", "Track", "Turn radius", "Steering angle" }, VehicleLegend.Rows(v).Select(r => r.Label));
-            Assert.Equal(new[] { "1.87", "1.57", "5.80", "33.1%%d" }, VehicleLegend.Rows(v).Select(r => r.Value));
+            Assert.Equal(new[] { "1.87", "1.57", "5.80", "34.0%%d" }, VehicleLegend.Rows(v).Select(r => r.Value));
             foreach ((string label, string value) in VehicleLegend.Rows(v))
             {
                 Assert.Contains(label, texts);

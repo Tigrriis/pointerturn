@@ -215,6 +215,15 @@ namespace PointerPath.BricsCAD
                               "Paths drawn before will change when edited. Save as defaults in the dialog to keep the correction.");
                 }
 
+                // A copy saved before the cars' turn radius was measured as the standard's templates have it.
+                List<string> radius = conventions.CorrectCarRadius();
+                if (radius.Count > 0)
+                {
+                    notes.Add($"{string.Join(" and ", radius)}: the turn radius is now measured to the outside of the car at the front axle, as AS/NZS 2890.1's templates " +
+                              $"(Figures B3 to B6) have it, rather than to the wheel's centre as {path} had it, which turned the cars up to 0.35 m wider. " +
+                              "Paths drawn before will change when edited. Save as defaults in the dialog to keep the correction.");
+                }
+
                 // Vehicles with trailers are switched off for now.
                 List<string> towing = conventions.RemoveVehiclesWithTrailers();
                 if (towing.Count > 0)
