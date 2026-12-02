@@ -162,6 +162,27 @@ namespace PointerPath.Core.Vehicles
         /// <summary>The pose when the reference point has travelled <paramref name="chainage"/> along the path.</summary>
         public VehiclePose PoseAt(double chainage) => PoseAt(Poses, chainage);
 
+        /// <summary>
+        /// How far the front wheels are turned at pose <paramref name="i"/>, radians (positive to
+        /// the left): from how sharply the vehicle is turning there, and at the end of a forward
+        /// move from the way the front axle is heading.
+        /// </summary>
+        public double SteerAt(int i)
+        {
+            if (Poses.Count == 0)
+            {
+                return 0;
+            }
+
+            i = Math.Max(0, Math.Min(Poses.Count - 1, i));
+            if (i == Poses.Count - 1 && !Reverse)
+            {
+                return Angles.Wrap(EndWheelHeading - Poses[i].Heading);
+            }
+
+            return i < Curvatures.Count ? Vehicle.SteerAngle(Curvatures[i]) : 0;
+        }
+
         /// <summary>Where each trailer's axle group is when the reference point has travelled <paramref name="chainage"/> along the path.</summary>
         public List<VehiclePose> TrailerPosesAt(double chainage) => Trailers.Select(t => PoseAt(t.Poses, chainage)).ToList();
 

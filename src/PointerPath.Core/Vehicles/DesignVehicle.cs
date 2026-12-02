@@ -728,27 +728,46 @@ namespace PointerPath.Core.Vehicles
         }
 
         /// <summary>The four wheels as rectangles in the vehicle frame (front-left, front-right, rear-left, rear-right).</summary>
-        public List<List<VehiclePoint>> Wheels()
+        public List<List<VehiclePoint>> Wheels(double steer = 0)
         {
             var result = new List<List<VehiclePoint>>();
-            var centres = new List<(double X, double Y)> { (Wheelbase, Track / 2), (Wheelbase, -Track / 2) };
+            (double Left, double Right) front = FrontWheelAngles(steer);
+            var centres = new List<(double X, double Y, double Angle)> { (Wheelbase, Track / 2, front.Left), (Wheelbase, -Track / 2, front.Right) };
             foreach (double axle in RearAxlePositions)
             {
-                centres.Add((axle, RearTrackWidth / 2));
-                centres.Add((axle, -RearTrackWidth / 2));
+                centres.Add((axle, RearTrackWidth / 2, 0));
+                centres.Add((axle, -RearTrackWidth / 2, 0));
             }
 
-            foreach (var (x, y) in centres)
+            foreach (var (x, y, angle) in centres)
             {
-                double hl = WheelLength / 2, hw = WheelWidth / 2;
-                result.Add(new List<VehiclePoint>
-                {
-                    new VehiclePoint(x - hl, y - hw), new VehiclePoint(x + hl, y - hw),
-                    new VehiclePoint(x + hl, y + hw), new VehiclePoint(x - hl, y + hw),
-                });
+                // A tyre's footprint, turned about its own centre by the angle it is steered to.
+                double hl = WheelLength / 2, hw = WheelWidth / 2, c = Math.Cos(angle), s = Math.Sin(angle);
+                VehiclePoint At(double along, double across) => new VehiclePoint(x + along * c - across * s, y + along * s + across * c);
+                result.Add(new List<VehiclePoint> { At(-hl, -hw), At(hl, -hw), At(hl, hw), At(-hl, hw) });
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// The angles of the left and right front wheels (radians, positive to the left) when a
+        /// single wheel at the middle of the axle is at <paramref name="steer"/>: as Ackermann
+        /// steering has them, each square to the line from the turn centre, so the inside wheel
+        /// is over further than the outside one.
+        /// </summary>
+        public (double Left, double Right) FrontWheelAngles(double steer)
+        {
+            if (Math.Abs(steer) < 1e-9)
+            {
+                return (0, 0);
+            }
+
+            double tw = Wheelbase + PivotBehind;
+            double centre = tw / Math.Tan(Math.Min(Math.Abs(steer), 89.9 * Math.PI / 180)); // from the pivot to the turn centre
+            double Angle(double across) => Math.Atan2(tw, centre - across);  // across: towards the centre of the turn
+            double inside = Angle(Track / 2), outside = Angle(-Track / 2);
+            return steer > 0 ? (inside, outside) : (-outside, -inside);
         }
 
         public DesignVehicle Clone()

@@ -43,7 +43,7 @@ This is a first cut as a separate add-in, not a finished product.
 | Installer | Built on Windows and used to install into a real BricsCAD V26, which then loaded the add-in. Under Wine, against stand-in registry keys: install for all users and for one user, upgrade, uninstall, and the BricsCAD registry entries. **On Windows, upgrading and uninstalling have not been tried, nor has BricsCAD V24 or V25, or AutoCAD.** Not code-signed |
 | Licence check | Unit-tested, and used for real once: a licensed build signed in from BricsCAD against the live website, and the commands then ran. **Not yet seen inside the CAD program: the daily refresh, signing out, the computer limit and a licence running out. Nothing has been run in AutoCAD.** Only the installer's build asks for a licence; a build from source doesn't: see [docs/licensing.md](docs/licensing.md) |
 | Cars (B85, B99) | Checked against AS/NZS 2890.1:2004: the dimensions against Figures B1 and B2, the swept paths against the templates of Figures B3 to B6 (they lie on the printed lines at every angle, with the radius measured as the standard's templates measure it, see [Turning paths](#turning-paths)), and the ground clearance template against Figure C1. The track isn't dimensioned in the standard: Figure B1 scales to 1.60 m (1.62 is used), and Figure B2 isn't drawn to scale across its width |
-| Commercial vehicles (SRV, MRV, HRV) | Checked against AS 2890.2-2002: the dimensions against Table 2.1 and Figure 2.1, the turns against its templates (Figures 5.1 to 5.3: they match, except the HRV's inside line as it straightens after a turn of 120 degrees or more, up to about 0.3 m out), and the ground clearance template against Figure A1. **Not compared with the 2018 edition** |
+| Commercial vehicles (SRV, MRV, HRV) | Checked against AS 2890.2-2002: the dimensions against Table 2.1 and Figure 2.1, the turns against its templates (Figures 5.1 to 5.3: they match, with the HRV turning about a point 0.25 m behind its rear pair), and the ground clearance template against Figure A1. **Not compared with the 2018 edition** |
 | Austroads vehicles | Entered from the dimension drawings in AP-G34-23. **Not yet compared against the published turning templates.** Vehicles with trailers are switched off for now |
 
 See [docs/architecture.md](docs/architecture.md) for the design, and "First things to test" there.
@@ -327,6 +327,9 @@ What is drawn, each part on its own configurable layer:
   both sides, plus 300 mm circulation clearance on the outside for the B99 (Paragraph B3.2). The
   values are editable per run.
 - **Vehicle** outline with wheels and axles at the start and end, and optionally every *n* metres along the path.
+  The front wheels are drawn turned as far as they are at that point (the inside one a little further, as
+  Ackermann steering has them), in the live preview as in the drawing: a vehicle stopped part way round a
+  turn shows its wheels over.
 - The **driven path**, optional **wheel paths**, a **label** (e.g. `B99 R6.3 m`) and an optional **hatch** of the swept area.
 - Optionally the whole result is made into a **block** (`B99 turning path`, numbered if the name is taken),
   inserted at the vehicle's start point on the Block layer, so it moves, copies and deletes as one. The
@@ -402,11 +405,16 @@ and Figure 2.1:
   rearmost one, on the HRV) and then rising at 10 degrees. The figure dimensions no approach angle, so the front overhang is taken as level, and
   the extra height it shows mid-wheelbase is left out; both are on the safe side.
 - **Checked against the standard**: a turn drawn at the design radius lies on the swept path of Figures 5.1,
-  5.2 and 5.3 at every angle from 30 to 180 degrees, to the thickness of the printed line, with one
-  exception: after the HRV's turns of 120 degrees and more, the inside line of its swept path, as the
-  truck straightens up, runs up to about 0.3 m outside the figure's by the end of the exit. Its turns
-  match; the difference is in how its pair of rear axles is modelled while it straightens. The swept circles
-  that follow from the dimensions are 15.43, 21.66 and 27.83 m against Table 2.1's 15.3, 21.6 and 27.8.
+  5.2 and 5.3 at every angle from 30 to 180 degrees, to the thickness of the printed line (on average
+  17 to 25 mm from it).
+- **The HRV's rear pair scrubs**: a tandem pair can't roll round a turn, so the truck turns about a point a
+  little behind the centre of the pair, as if its wheelbase were longer. Turning about the centre itself, its
+  inside line ran up to 0.17 m wide of Figure 5.3 after turns of 120 degrees and more; turning about a point
+  0.25 m behind (`turning_wheelbase` 6.85 m in `turn-paths.json`) it is within 0.03 m at 90 to 150 degrees
+  and 0.08 m at 180. The wheelbase, overhangs and pictures stay as dimensioned (6.6 m to the centre of the
+  pair); only the turn uses 6.85 m, and the front wheels turn a little further for it. A copy of the
+  settings saved before this is given it once, with a note. The swept circles that follow from the
+  dimensions are 15.43, 21.66 and 27.92 m against Table 2.1's 15.3, 21.6 and 27.8.
 - Figure 5.1 labels the SRV's rear overhang 1.05; Figures 2.1 and A1 give 1.55, the length only adds up with
   1.55, and Figure 5.1 itself is drawn with 1.55.
 - This is the 2002 edition. **The 2018 edition has not been compared.** The standard's articulated vehicle
