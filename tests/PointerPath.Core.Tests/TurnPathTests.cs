@@ -1059,6 +1059,65 @@ namespace PointerPath.Core.Tests
         // --------------------------------------------------------------- drafter
 
         [Fact]
+        public void TheFrontWheelsAreDrawnSteered()
+        {
+            TurnPathConventions c = Conventions();
+            DesignVehicle v = c.Vehicle("B99");
+
+            // Straight ahead the tyres are square to the body, as before.
+            List<List<VehiclePoint>> straight = v.Wheels();
+            Assert.Equal(new VehiclePoint(v.Wheelbase - v.WheelLength / 2, v.Track / 2 - v.WheelWidth / 2), straight[0][0]);
+            Assert.Equal((0.0, 0.0), v.FrontWheelAngles(0));
+
+            // Ackermann: each front wheel square to the line from the turn centre, so the inside one is further over.
+            double lockAngle = v.SteerAngle(1 / v.RearAxleRadius(v.MinTurnRadius));
+            (double left, double right) = v.FrontWheelAngles(lockAngle);
+            Assert.True(left > lockAngle && lockAngle > right && right > 0);
+            double centre = v.Wheelbase / Math.Tan(lockAngle);
+            Assert.Equal(Math.Atan(v.Wheelbase / (centre - v.Track / 2)), left, 9);
+            Assert.Equal(Math.Atan(v.Wheelbase / (centre + v.Track / 2)), right, 9);
+            Assert.Equal((-right, -left), v.FrontWheelAngles(-lockAngle));
+
+            // A tyre turned about its own centre: same centre, its length along the angle; the rear ones don't turn.
+            List<List<VehiclePoint>> turned = v.Wheels(lockAngle);
+            VehiclePoint Centre(List<VehiclePoint> w) => new VehiclePoint(w.Average(p => p.X), w.Average(p => p.Y));
+            double Angle(List<VehiclePoint> w) => Math.Atan2(w[1].Y - w[0].Y, w[1].X - w[0].X);
+            Assert.Equal(Centre(straight[0]).X, Centre(turned[0]).X, 9);
+            Assert.Equal(Centre(straight[0]).Y, Centre(turned[0]).Y, 9);
+            Assert.Equal(left, Angle(turned[0]), 9);
+            Assert.Equal(right, Angle(turned[1]), 9);
+            Assert.Equal(0, Angle(turned[2]), 9);
+            Assert.Equal(0, Angle(turned[3]), 9);
+
+            // Drawn at the end of a turn that stops on the arc: the end vehicle's front wheels are well
+            // over (90 degrees round, still winding on towards the lock); at the start, before it turns, straight.
+            TurnPathResult r = TurnPathSimulator.Simulate(TurnPathBuilder.Template(new TurnTemplate
+            {
+                Vehicle = v, Start = new Point2(0, 0), Heading = 0, Radius = v.MinTurnRadius, TurnAngleDeg = 90, Left = true, LeadIn = 0, LeadOut = 0,
+            }));
+            Assert.Equal(0, r.SteerAt(0), 2);
+            double endSteer = r.SteerAt(r.Poses.Count - 1);
+            Assert.InRange(endSteer, 0.9 * lockAngle, lockAngle + 0.01);
+
+            TurnPathStyle style = TurnPathStyle.From(c);
+            style.Draw.Vehicle = true;
+            List<PolylineSpec> tyres = TurnPathDrafter.Draw(r, style)
+                .Where(d => d.Group == "vehicle" && d.Spec is PolylineSpec p && p.Closed && p.Points.Count == 4)
+                .Select(d => (PolylineSpec)d.Spec).ToList();
+            Assert.Equal(8, tyres.Count);
+            VehiclePose end = r.Poses[r.Poses.Count - 1];
+            double Steered(PolylineSpec w) => Angles(Math.Atan2(w.Points[1].Y - w.Points[0].Y, w.Points[1].X - w.Points[0].X) - end.Heading);
+            double Angles(double a) => Math.Atan2(Math.Sin(a), Math.Cos(a));
+            PolylineSpec FrontLeft(int from) => tyres.Skip(from).Take(4).First();
+            Assert.Equal(0, Math.Atan2(FrontLeft(0).Points[1].Y - FrontLeft(0).Points[0].Y, FrontLeft(0).Points[1].X - FrontLeft(0).Points[0].X), 2);
+            Assert.Equal(v.FrontWheelAngles(endSteer).Left, Steered(FrontLeft(4)), 9);
+
+            // Reversing, the wheels are turned the way the vehicle is turning about its centre too.
+            TurnPathResult back = SteadyTurn(v, 6.3, ReferencePoint.RearAxle);
+            Assert.True(Math.Sign(back.SteerAt(back.Poses.Count / 2)) == Math.Sign(back.Curvatures[back.Poses.Count / 2]));
+        }
+
+        [Fact]
         public void DrafterPutsEachPartOnItsLayerAndSplitsLongPolylines()
         {
             TurnPathConventions c = Conventions();

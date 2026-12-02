@@ -120,10 +120,10 @@ namespace PointerPath.Core.Vehicles
                 int last = r.Poses.Count - 1;
                 if (!style.SkipStartVehicle)
                 {
-                    AddVehicle(list, "vehicle", v, r.Poses[0], r.Trailers.Select(t => t.Poses[0]).ToList(), layers.Vehicle, wheels: true);
+                    AddVehicle(list, "vehicle", v, r.Poses[0], r.Trailers.Select(t => t.Poses[0]).ToList(), layers.Vehicle, wheels: true, r.SteerAt(0));
                 }
 
-                AddVehicle(list, "vehicle", v, r.Poses[last], r.Trailers.Select(t => t.Poses[last]).ToList(), layers.Vehicle, wheels: true);
+                AddVehicle(list, "vehicle", v, r.Poses[last], r.Trailers.Select(t => t.Poses[last]).ToList(), layers.Vehicle, wheels: true, r.SteerAt(last));
 
                 // A reverse with trailers starts and finishes close to straight. What it does in
                 // between, and the room it takes, shows where it is folded the most: mid-pivot.
@@ -218,20 +218,21 @@ namespace PointerPath.Core.Vehicles
         /// <summary>
         /// The vehicle outline (and wheels and axles) at a pose, as entities on a layer. Trailers are
         /// drawn where <paramref name="trailerPoses"/> puts their axles, or straight behind the vehicle.
+        /// The front wheels are turned to <paramref name="steer"/> (radians, positive to the left).
         /// </summary>
-        public static List<EntitySpec> VehicleOutline(DesignVehicle v, VehiclePose pose, string layer, bool wheels, IReadOnlyList<VehiclePose>? trailerPoses = null)
+        public static List<EntitySpec> VehicleOutline(DesignVehicle v, VehiclePose pose, string layer, bool wheels, IReadOnlyList<VehiclePose>? trailerPoses = null, double steer = 0)
         {
             var list = new List<DraftedEntity>();
-            AddVehicle(list, "vehicle", v, pose, trailerPoses ?? v.StraightTrailerPoses(pose), layer, wheels);
+            AddVehicle(list, "vehicle", v, pose, trailerPoses ?? v.StraightTrailerPoses(pose), layer, wheels, steer);
             return list.Select(d => d.Spec).ToList();
         }
 
-        private static void AddVehicle(List<DraftedEntity> list, string group, DesignVehicle v, VehiclePose pose, IReadOnlyList<VehiclePose> trailerPoses, string layer, bool wheels)
+        private static void AddVehicle(List<DraftedEntity> list, string group, DesignVehicle v, VehiclePose pose, IReadOnlyList<VehiclePose> trailerPoses, string layer, bool wheels, double steer = 0)
         {
             AddBody(list, group, v, pose, layer);
             if (wheels)
             {
-                foreach (List<VehiclePoint> wheel in v.Wheels())
+                foreach (List<VehiclePoint> wheel in v.Wheels(steer))
                 {
                     list.Add(new DraftedEntity(group, new PolylineSpec { Points = wheel.Select(pose.ToWorld).ToList(), Closed = true, Layer = layer }));
                 }

@@ -162,6 +162,27 @@ namespace PointerPath.Core.Vehicles
         /// <summary>The pose when the reference point has travelled <paramref name="chainage"/> along the path.</summary>
         public VehiclePose PoseAt(double chainage) => PoseAt(Poses, chainage);
 
+        /// <summary>
+        /// How far the front wheels are turned at pose <paramref name="i"/>, radians (positive to
+        /// the left): from how sharply the vehicle is turning there, and at the end of a forward
+        /// move from the way the front axle is heading.
+        /// </summary>
+        public double SteerAt(int i)
+        {
+            if (Poses.Count == 0)
+            {
+                return 0;
+            }
+
+            i = Math.Max(0, Math.Min(Poses.Count - 1, i));
+            if (i == Poses.Count - 1 && !Reverse)
+            {
+                return Angles.Wrap(EndWheelHeading - Poses[i].Heading);
+            }
+
+            return i < Curvatures.Count ? Vehicle.SteerAngle(Curvatures[i]) : 0;
+        }
+
         /// <summary>Where each trailer's axle group is when the reference point has travelled <paramref name="chainage"/> along the path.</summary>
         public List<VehiclePose> TrailerPosesAt(double chainage) => Trailers.Select(t => PoseAt(t.Poses, chainage)).ToList();
 
@@ -303,10 +324,16 @@ namespace PointerPath.Core.Vehicles
 
         // ------------------------------------------------------------ kinematics
 
+        /// <summary>How far behind its rear axle centre a body turns about: a tandem group's pivot, on a vehicle without trailers.</summary>
+        private static double PivotOf(DesignVehicle v) => v.IsArticulated ? 0 : v.PivotBehind;
+
         private static void Integrate(TurnPathRequest req, double step, TurnPathResult r)
         {
             Path2 path = req.Path;
-            double a = req.Reference.X, b = req.Reference.Y;
+            // The reference point's distance ahead of the pivot the vehicle turns about: the rear
+            // axle centre, or a point behind a tandem group (DesignVehicle.PivotBehind).
+            double d = PivotOf(req.Vehicle);
+            double a = req.Reference.X + d, b = req.Reference.Y;
             double heading = req.InitialHeading ?? path.TangentAt(0) + (req.Reverse ? Math.PI : 0);
             bool steer = Math.Abs(a) > 1e-9;
 
@@ -334,7 +361,7 @@ namespace PointerPath.Core.Vehicles
 
                 heading = Angles.Normalize(heading);
                 double c = Math.Cos(heading), sn = Math.Sin(heading);
-                var rear = new Point2(p.X - a * c + b * sn, p.Y - a * sn - b * c);
+                var rear = new Point2(p.X - (a - d) * c + b * sn, p.Y - (a - d) * sn - b * c); // the pose is at the centre of the group, d ahead of the pivot
                 r.Poses.Add(new VehiclePose(rear, heading));
                 r.Chainages.Add(s);
                 prev = p;
@@ -404,7 +431,7 @@ namespace PointerPath.Core.Vehicles
             }
 
             bool frontAxle = Math.Abs(r.Reference.X - v.Wheelbase) < 1e-9 && Math.Abs(r.Reference.Y) < 1e-9;
-            return Angles.Normalize(frontAxle ? r.Path.TangentAt(r.Path.Length) : heading + Math.Atan(v.Wheelbase * r.Curvatures[last]));
+            return Angles.Normalize(frontAxle ? r.Path.TangentAt(r.Path.Length) : heading + v.SteerAngle(r.Curvatures[last]));
         }
 
         /// <summary>A trailer's heading after its coupling has moved by (dx, dy): Heun's method, as for the vehicle itself.</summary>
@@ -864,7 +891,7 @@ namespace PointerPath.Core.Vehicles
             /// The point of this element that reaches furthest towards the side at this pose, as a
             /// position along the element (0..1; always 0 for a vertex).
             /// </summary>
-            public double Best(double curvature, double side)
+            public double Best(double curvature, double side, double pivot)
             {
                 if (!IsArc)
                 {
@@ -873,10 +900,10 @@ namespace PointerPath.Core.Vehicles
 
                 // Candidates: both ends, and where the radial line from the turn centre (or the lateral
                 // direction, going straight) crosses the arc.
-                double bestT = 0, bestScore = side * Leftness(curvature, At(0));
+                double bestT = 0, bestScore = side * Leftness(curvature, At(0), pivot);
                 void Try(double t)
                 {
-                    double sc = side * Leftness(curvature, At(t));
+                    double sc = side * Leftness(curvature, At(t), pivot);
                     if (sc > bestScore)
                     {
                         bestScore = sc;
@@ -893,8 +920,9 @@ namespace PointerPath.Core.Vehicles
                 }
                 else
                 {
-                    wx = _centre.X;
-                    wy = _centre.Y - 1 / curvature;
+                    (double cx, double cy) = TurnCentre(curvature, pivot);
+                    wx = _centre.X - cx;
+                    wy = _centre.Y - cy;
                     double len = Math.Sqrt(wx * wx + wy * wy);
                     wx /= len;
                     wy /= len;
@@ -932,6 +960,7 @@ namespace PointerPath.Core.Vehicles
         /// <summary>The outline parts that can bound the swept path on one side, front to rear.</summary>
         private static ChainElement[] Chain(DesignVehicle v, bool left)
         {
+            double pivot = PivotOf(v);
             double side = left ? 1 : -1;
             double hw = v.Width / 2 * side, he = v.EffectiveWidth / 2 * side, c = v.CornerLength;
             double xf = v.Wheelbase + v.EffectiveFrontOverhang, xr = -v.EffectiveRearOverhang;
@@ -944,7 +973,7 @@ namespace PointerPath.Core.Vehicles
             {
                 ChainElement.Vertex(new VehiclePoint(xf, he)),                       // 0 front effective corner
                 ChainElement.Arc(frontCentre, rc, up - side * sweep, side * sweep),  // 1 front corner arc: corner -> side
-                ChainElement.Vertex(new VehiclePoint(0, hw)),                        // 2 side at the rear axle (nearest the turn centre)
+                ChainElement.Vertex(new VehiclePoint(-pivot, hw)),                   // 2 side abeam the pivot (nearest the turn centre): the rear axle, or behind a tandem group
                 ChainElement.Arc(rearCentre, rc, up, side * sweep),                  // 3 rear corner arc: side -> corner
                 ChainElement.Vertex(new VehiclePoint(xr, he)),                       // 4 rear effective corner
             };
@@ -1043,7 +1072,7 @@ namespace PointerPath.Core.Vehicles
                     double k = unit.Curvatures[i];
                     for (int e = 0; e < chain.Length; e++)
                     {
-                        double t = chain[e].Best(k, side);
+                        double t = chain[e].Best(k, side, unit.Pivot);
                         if (i > 0 && chain[e].IsArc && Math.Abs(t - lastT[e]) > 1e-9)
                         {
                             // The extreme point moved along the arc: fill in the arc between.
@@ -1089,6 +1118,7 @@ namespace PointerPath.Core.Vehicles
                 Body = body;
                 Poses = poses;
                 Curvatures = curvatures;
+                Pivot = PivotOf(body);
                 double xMax = Math.Max(Math.Abs(body.Wheelbase + body.FrontOverhang), Math.Abs(body.RearOverhang));
                 Reach = Math.Sqrt(xMax * xMax + body.Width * body.Width / 4) + 1e-6;
                 _cos = poses.Select(p => Math.Cos(p.Heading)).ToArray();
@@ -1096,6 +1126,9 @@ namespace PointerPath.Core.Vehicles
             }
 
             public DesignVehicle Body { get; }
+
+            /// <summary>How far behind the axle the body turns about (see <see cref="DesignVehicle.PivotBehind"/>).</summary>
+            public double Pivot { get; }
 
             public List<VehiclePose> Poses { get; }
 
@@ -1273,16 +1306,28 @@ namespace PointerPath.Core.Vehicles
         /// signed distance inside the circle about the instantaneous centre; straight: the lateral
         /// offset. The two agree in the limit, so the choice of extreme point is continuous.
         /// </summary>
-        private static double Leftness(double curvature, VehiclePoint p)
+        private static double Leftness(double curvature, VehiclePoint p, double pivot)
         {
             if (Math.Abs(curvature) < StraightCurvature)
             {
                 return p.Y;
             }
 
-            double rho = 1 / curvature; // centre at (0, rho) in the vehicle frame
-            double d = Math.Sqrt(p.X * p.X + (p.Y - rho) * (p.Y - rho));
-            return Math.Sign(rho) * (Math.Abs(rho) - d);
+            (double cx, double cy) = TurnCentre(curvature, pivot);
+            double d = Math.Sqrt((p.X - cx) * (p.X - cx) + (p.Y - cy) * (p.Y - cy));
+            return Math.Sign(curvature) * (Math.Sqrt(cx * cx + cy * cy) - d);
+        }
+
+        /// <summary>
+        /// The instantaneous centre in the vehicle frame when the axle's path curves at
+        /// <paramref name="curvature"/>: abeam the pivot, <paramref name="pivot"/> behind the axle,
+        /// and 1 / curvature from the axle.
+        /// </summary>
+        private static (double X, double Y) TurnCentre(double curvature, double pivot)
+        {
+            double rho = 1 / curvature;
+            double across = Math.Sqrt(Math.Max(0, rho * rho - pivot * pivot));
+            return (-pivot, Math.Sign(rho) * across);
         }
 
         // ------------------------------------------------------------ clearances
@@ -1539,7 +1584,7 @@ namespace PointerPath.Core.Vehicles
             if (maxK > StraightCurvature)
             {
                 r.TightestRadius = v.OuterWheelRadius(1 / maxK);
-                r.MaxSteerAngleDeg = Math.Atan(v.Wheelbase * maxK) * 180 / Math.PI;
+                r.MaxSteerAngleDeg = v.SteerAngle(maxK) * 180 / Math.PI;
             }
 
             if (!r.WithinMinimumRadius)
