@@ -13,8 +13,39 @@
 // max_articulation_deg: 70 degrees between coupled units (AP-G34-23 3.5).
 // Scaled from the figures, which don't dimension them: a prime mover's rear_overhang 1.2 (the back
 // of its drive wheels, under the trailer) and an A-trailer's rear_overhang 1.85.
+//
+// AV: AS 2890.2-2002 Figure 2.1(d) and Table 2.1, the articulated design vehicle (19 m): 1.60 front
+// overhang, 5.40 to the centre of the drive pair, the kingpin 0.40 ahead of it, 9.50 kingpin to the
+// centre of the trailer's group and 2.90 behind it. The design turning radius, 12.5, is to the outside
+// edge of the outer front tyre (Clause 1.4.22). Not dimensioned, as the Austroads semi: the axle
+// spacings, the prime mover's rear overhang and the trailer's front overhang (1.4, scaled).
+// Its forward turns lie on Figure 5.4 (mean 26 mm off the printed lines). Figure 5.10's reverse entry
+// envelopes are tighter at the bay mouth than a lock / opposite lock reverse of this vehicle sweeps.
 {
   "vehicles": {
+    "AV": {
+      "description": "AS 2890.2-2002 Figure 2.1(d), articulated vehicle (19 m). Prime mover and semi-trailer; the design vehicle for service areas.",
+      "length": 8.2,
+      "width": 2.5,
+      "wheelbase": 5.4,
+      "front_overhang": 1.6,
+      "rear_overhang": 1.2,
+      "track": 2.25,
+      "rear_track": 1.98,
+      "rear_axles": 2,
+      "axle_spacing": 1.3,
+      "min_turn_radius": 12.5,
+      "radius_to_tyre_edge": true,
+      "clearance_inside": 0.3,
+      "clearance_outside": 0.3,
+      "max_articulation_deg": 70,
+      "wheel_length": 1.05,
+      "wheel_width": 0.25,
+      "hitch": 0.4,
+      "trailers": [
+        { "name": "semi-trailer", "width": 2.5, "front_overhang": 1.4, "wheelbase": 9.5, "rear_overhang": 2.9, "axles": 3, "axle_spacing": 1.3, "track": 1.98 }
+      ]
+    },
     "Semi 19 m": {
       "description": "Austroads AP-G34-23 Figure 2.7, prime mover and semi-trailer (19 m). Templates at 12.5, 15, 20 and 30 m radius; 15 m is the usual design radius.",
       "length": 8.1,
