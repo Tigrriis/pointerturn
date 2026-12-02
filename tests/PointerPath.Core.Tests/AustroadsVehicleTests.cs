@@ -59,15 +59,23 @@ namespace PointerPath.Core.Tests
             Assert.True(v.RadiusToTyreEdge);
             Assert.Equal(v.Width / 2, v.OuterWheelOffset, 9);
             Assert.Equal(v.Width / 2, Math.Abs(v.OuterFrontWheel(left: true).Y), 9);
-            double rho = v.RearAxleRadius(radius);
-            Assert.Equal(radius, Math.Sqrt(Math.Pow(rho + v.Width / 2, 2) + wheelbase * wheelbase), 9);
+            // The HRV's tandem pair turns about a point 0.25 m behind its centre (fitted to Figure
+            // 5.3), so it turns as a 6.85 m wheelbase; the others about the rear axle.
+            double pivot = rearAxles == 2 ? 0.25 : 0;
+            Assert.Equal(pivot, v.PivotBehind, 9);
+            double tw = wheelbase + pivot;
+            double rp = v.PivotRadius(radius), rho = v.RearAxleRadius(radius);
+            Assert.Equal(radius, Math.Sqrt(Math.Pow(rp + v.Width / 2, 2) + tw * tw), 9);
+            Assert.Equal(Math.Sqrt(rp * rp + pivot * pivot), rho, 9);
             Assert.Equal(radius, v.OuterWheelRadius(rho), 9);
 
             // Table 2.1's swept circle is the circle the outermost corner of the body traces on full
-            // lock. It comes out of the other dimensions: within 70 mm of the diameter for the MRV
-            // and HRV, and 130 mm over for the SRV (15.43 against the table's 15.3).
-            double corner = 2 * Math.Sqrt(Math.Pow(rho + v.Width / 2, 2) + Math.Pow(wheelbase + front, 2));
-            Assert.InRange(corner - sweptCircle, 0, name == "SRV" ? 0.14 : 0.07);
+            // lock. It comes out of the other dimensions: within 70 mm of the diameter for the MRV,
+            // 130 mm over for the SRV (15.43 against the table's 15.3), and 120 mm over for the HRV
+            // (27.92: the table's 27.8 is as if it turned about the centre of its pair, which
+            // Figure 5.3's inside lines show it doesn't).
+            double corner = 2 * Math.Sqrt(Math.Pow(rp + v.Width / 2, 2) + Math.Pow(tw + front, 2));
+            Assert.InRange(corner - sweptCircle, 0, name == "MRV" ? 0.07 : 0.14);
 
             // Driven round a half turn at the design radius it comes up to full lock, and no further.
             TurnPathResult half = Turn(v, radius, 180);
@@ -116,6 +124,55 @@ namespace PointerPath.Core.Tests
             Assert.All(new[] { "B99", "B85" }, n => Assert.True(c.Vehicle(n).RadiusToBodySide));
             Assert.All(new[] { "SRV", "MRV", "HRV", "Service 8.8 m", "Truck 12.5 m" }, n => Assert.False(c.Vehicle(n).RadiusToBodySide));
             Assert.Equal(6, c.Vehicle("B85").UndersideTemplate().Length);
+        }
+
+        [Fact]
+        public void TheHrvTurnsAboutAPointBehindItsTandemPair()
+        {
+            TurnPathConventions c = Conventions();
+            DesignVehicle hrv = c.Vehicle("HRV");
+            Assert.Equal(6.85, hrv.TurningWheelbase);
+            Assert.Empty(c.CorrectTandemTurning());   // shipped with it
+
+            // Round a half turn at the design radius the inside of the body comes to the pivot's
+            // circle less half the width (7.96 m), 0.16 m inside where it would be turning about
+            // the centre of the pair, as Figure 5.3's inside lines are.
+            double InnerAfterHalfTurn(DesignVehicle v)
+            {
+                TurnPathResult r = Turn(v, 12.5, 180);
+                Assert.True(r.WithinMinimumRadius);
+                Assert.Empty(r.Warnings);
+                Point2 centre = r.Path.Segments.OfType<ArcSegment>().First().Center;
+                return r.LeftBody.Min(p => Dist(p, centre));
+            }
+
+            double inner = InnerAfterHalfTurn(hrv);
+            Assert.InRange(inner, hrv.PivotRadius(12.5) - 1.25 - 0.01, hrv.PivotRadius(12.5) - 1.25 + 0.05);
+            DesignVehicle aboutCentre = hrv.Clone();
+            aboutCentre.TurningWheelbase = 0;
+            Assert.Equal(0, aboutCentre.PivotBehind);
+            Assert.InRange(InnerAfterHalfTurn(aboutCentre) - inner, 0.12, 0.2);
+
+            // The front wheels are over as far as a 6.85 m wheelbase needs: more than 6.6 m would.
+            double steer = Math.Atan(6.85 / hrv.PivotRadius(12.5)) * 180 / Math.PI;
+            Assert.Equal(steer, VehicleLegend.SteeringAngleDeg(hrv), 9);
+            Assert.True(steer > VehicleLegend.SteeringAngleDeg(aboutCentre) + 0.5);
+
+            // A copy saved before the turning wheelbase was added gets it; one of someone's own doesn't.
+            var saved = new TurnPathConventions();
+            saved.Vehicles["HRV"] = aboutCentre;
+            DesignVehicle own = aboutCentre.Clone();
+            own.Wheelbase = 6.5;
+            saved.Vehicles["My truck"] = own;
+            Assert.Equal(new[] { "HRV" }, saved.CorrectTandemTurning());
+            Assert.Equal(6.85, aboutCentre.TurningWheelbase);
+            Assert.Equal(0, own.TurningWheelbase);
+            Assert.Empty(saved.CorrectTandemTurning());
+
+            // It can pivot no further back than the rear of the body.
+            DesignVehicle tooFar = hrv.Clone();
+            tooFar.TurningWheelbase = 6.6 + 3.6;
+            Assert.Contains(tooFar.Validate(), p => p.Contains("turning_wheelbase"));
         }
 
         [Fact]

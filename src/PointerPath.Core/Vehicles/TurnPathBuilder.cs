@@ -268,15 +268,10 @@ namespace PointerPath.Core.Vehicles
             DriveSetOff from = SetOff(v, start, target, radius, reverse, wheels);
             if (!from.Back && turnWheelsWhenStationary)
             {
-                // Wheels set before moving off: the vehicle turns about a centre on the line of its rear axle.
+                // Wheels set before moving off: the vehicle turns about a centre on the line of its rear axle (its pivot).
                 double rho = v.RearAxleRadius(radius);
-                double front = Math.Sqrt(rho * rho + v.Wheelbase * v.Wheelbase);
-                double c = Math.Cos(start.Heading), s = Math.Sin(start.Heading);
-                return new[]
-                {
-                    (new Point2(start.RearAxle.X - s * rho, start.RearAxle.Y + c * rho), front),
-                    (new Point2(start.RearAxle.X + s * rho, start.RearAxle.Y - c * rho), front),
-                };
+                double front = v.FrontAxleRadius(rho);
+                return new[] { (v.TurnCentre(start, rho, 1), front), (v.TurnCentre(start, rho, -1), front) };
             }
 
             double nx = -Math.Sin(from.Travel), ny = Math.Cos(from.Travel);
@@ -328,7 +323,7 @@ namespace PointerPath.Core.Vehicles
             {
                 // The front axle sets off the way its wheels point: as the last leg left them, no
                 // further over than the lock for this radius.
-                double fullLock = Math.Atan(v.Wheelbase / v.RearAxleRadius(radius));
+                double fullLock = v.SteerAngle(1 / v.RearAxleRadius(radius));
                 double steer = wheels is double w ? Angles.Wrap(w - start.Heading) : 0;
                 travel = start.Heading + Math.Max(-fullLock, Math.Min(fullLock, steer));
             }
@@ -442,22 +437,24 @@ namespace PointerPath.Core.Vehicles
             Point2 p0 = start.ToWorld(reference);
             double c = Math.Cos(start.Heading), s = Math.Sin(start.Heading);
 
-            // The destination seen from the rear axle: tx ahead, ty to the left.
-            double dx0 = target.X - start.RearAxle.X, dy0 = target.Y - start.RearAxle.Y;
+            // The destination seen from the pivot the vehicle turns about (the rear axle centre, or
+            // a point behind a tandem group): tx ahead, ty to the left.
+            Point2 pivot = start.ToWorld(-v.PivotBehind, 0);
+            double dx0 = target.X - pivot.X, dy0 = target.Y - pivot.Y;
             double tx = dx0 * c + dy0 * s, ty = -dx0 * s + dy0 * c;
             if (Math.Sqrt((target.X - p0.X) * (target.X - p0.X) + (target.Y - p0.Y) * (target.Y - p0.Y)) < 0.05)
             {
                 return null;
             }
 
-            double w = v.Wheelbase;
-            double rho = v.RearAxleRadius(radius);          // the tightest the rear axle turns
+            double w = v.Wheelbase + v.PivotBehind;
+            double rho = v.PivotRadius(radius);             // the tightest the pivot turns
             double maxSweep = MaxLegTurnDeg * Math.PI / 180;
 
-            // Turning about a centre r to one side of the rear axle, the front axle runs round it at sqrt(r^2 + w^2).
+            // Turning about a centre r to one side of the pivot, the front axle runs round it at sqrt(r^2 + w^2).
             DriveLeg? Turn(double r, double side, bool toTangent)
             {
-                var centre = new Point2(start.RearAxle.X - s * r * side, start.RearAxle.Y + c * r * side);
+                var centre = new Point2(pivot.X - s * r * side, pivot.Y + c * r * side);
                 double frontRadius = Math.Sqrt(r * r + w * w);
                 double dx = target.X - centre.X, dy = target.Y - centre.Y;
                 double d = Math.Sqrt(dx * dx + dy * dy);

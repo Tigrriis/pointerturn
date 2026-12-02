@@ -44,10 +44,11 @@ namespace PointerPath.Core.Vehicles
 
         /// <summary>
         /// How far the front wheels turn at the minimum turn radius, degrees: the angle of a
-        /// single wheel at the middle of the front axle, which is the one the turn is drawn from.
+        /// single wheel at the middle of the front axle, which is the one the turn is drawn from
+        /// (turning about the pivot behind a tandem group, on the HRV).
         /// </summary>
         public static double SteeringAngleDeg(DesignVehicle v) =>
-            Math.Atan(v.Wheelbase / v.RearAxleRadius(v.MinTurnRadius)) * 180 / Math.PI;
+            v.SteerAngle(1 / v.RearAxleRadius(v.MinTurnRadius)) * 180 / Math.PI;
 
         /// <param name="layers">The layers, already resolved for the vehicle: outline and wheels go on Vehicle, dimensions and text on Labels.</param>
         /// <param name="textHeight">Height of the dimension text, metres; the table is a little larger and the name larger again.</param>

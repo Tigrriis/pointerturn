@@ -28,6 +28,10 @@
 //   min_turn_radius           the design turning radius: 7.1, 10.0 and 12.5 m
 //   radius_to_tyre_edge       the standard measures that radius to the outside edge of the outer
 //                             front tyre (Clause 1.4.22), not to the wheel's centre
+//   turning_wheelbase         HRV only: 6.85 m. Its tandem pair scrubs round a turn and the truck
+//                             turns about a point 0.25 m behind the centre of the pair, not the
+//                             centre itself. Fitted to Figure 5.3: with 6.6 m the inside line
+//                             runs up to 0.17 m wide of the figure after 120 to 180 degree turns
 //   clearance_inside/outside  Clause 5.4: 300 mm both sides for low speed manoeuvres, as the
 //                             templates' broken lines. On access driveways and circulation
 //                             roadways add 300 mm on the outside of the curve (set 0.6 in the dialog)
@@ -152,6 +156,7 @@
       "rear_track": 1.98,
       "rear_axles": 2,
       "axle_spacing": 1.4,
+      "turning_wheelbase": 6.85,
       "min_turn_radius": 12.5,
       "radius_to_tyre_edge": true,
       "clearance_inside": 0.3,

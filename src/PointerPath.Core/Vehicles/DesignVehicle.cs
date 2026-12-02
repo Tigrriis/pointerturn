@@ -266,6 +266,19 @@ namespace PointerPath.Core.Vehicles
 
         public double Wheelbase { get; set; }
 
+        /// <summary>
+        /// The wheelbase the vehicle turns as, when it is longer than <see cref="Wheelbase"/>; 0 (or
+        /// anything shorter) means the wheelbase. A tandem rear group scrubs round a turn instead of
+        /// rolling, and turns about a point a little behind the centre of the group: the HRV's
+        /// swept paths only match AS 2890.2 Figure 5.3 past 90 degrees with it. Poses stay at the
+        /// centre of the group; the vehicle pivots <see cref="PivotBehind"/> behind it.
+        /// </summary>
+        public double TurningWheelbase { get; set; }
+
+        /// <summary>How far behind the centre of the rear axle group the vehicle turns about (0 for a single axle).</summary>
+        [JsonIgnore]
+        public double PivotBehind => Math.Max(0, TurningWheelbase - Wheelbase);
+
         /// <summary>Front axle to the front of the vehicle (overall).</summary>
         public double FrontOverhang { get; set; }
 
@@ -524,9 +537,14 @@ namespace PointerPath.Core.Vehicles
                 problems.Add("track can't exceed the width");
             }
 
-            if (MinTurnRadius <= Wheelbase)
+            if (MinTurnRadius <= Math.Max(Wheelbase, TurningWheelbase))
             {
                 problems.Add("min_turn_radius must be larger than the wheelbase");
+            }
+
+            if (TurningWheelbase < 0 || PivotBehind > RearOverhang)
+            {
+                problems.Add("turning_wheelbase must be 0 (the wheelbase), or between the wheelbase and the wheelbase plus the rear overhang");
             }
 
             if (RearAxles < 1 || RearAxles > 6 || AxleSpacing < 0 || RearTrack < 0 || RearTrack > Width)
@@ -581,23 +599,70 @@ namespace PointerPath.Core.Vehicles
         }
 
         /// <summary>
-        /// Radius of the rear axle centre's path in a steady turn whose outer front wheel is at
-        /// <paramref name="outerWheelRadius"/>. In a steady turn the instantaneous centre lies on
-        /// the rear axle line, so wheel radius² = (rear radius + track/2)² + wheelbase² (with half the
-        /// tyre's width added to track/2 when the radius is measured to the tyre's edge).
+        /// Radius of the turning pivot's path (the rear axle centre, or the point
+        /// <see cref="PivotBehind"/> it on a tandem group) in a steady turn whose outer front wheel
+        /// is at <paramref name="outerWheelRadius"/>. In a steady turn the instantaneous centre lies
+        /// abeam the pivot, so wheel radius² = (pivot radius + track/2)² + turning wheelbase² (with
+        /// half the tyre's width added to track/2 when the radius is measured to the tyre's edge).
         /// </summary>
-        public double RearAxleRadius(double outerWheelRadius)
+        public double PivotRadius(double outerWheelRadius)
         {
-            double r = Math.Sqrt(Math.Max(0, outerWheelRadius * outerWheelRadius - Wheelbase * Wheelbase)) - OuterWheelOffset;
+            double tw = Wheelbase + PivotBehind;
+            double r = Math.Sqrt(Math.Max(0, outerWheelRadius * outerWheelRadius - tw * tw)) - OuterWheelOffset;
             return Math.Max(0.01, r);
         }
+
+        /// <summary>
+        /// Radius of the rear axle centre's path (the centre of the group) in a steady turn whose
+        /// outer front wheel is at <paramref name="outerWheelRadius"/>: the pivot's, unless the
+        /// vehicle pivots behind the group.
+        /// </summary>
+        public double RearAxleRadius(double outerWheelRadius) => FromPivot(PivotRadius(outerWheelRadius));
 
         /// <summary>Outer front wheel radius in a steady turn with the rear axle centre at <paramref name="rearAxleRadius"/>.</summary>
         public double OuterWheelRadius(double rearAxleRadius)
         {
-            double a = rearAxleRadius + OuterWheelOffset;
-            return Math.Sqrt(a * a + Wheelbase * Wheelbase);
+            double a = ToPivot(rearAxleRadius) + OuterWheelOffset, tw = Wheelbase + PivotBehind;
+            return Math.Sqrt(a * a + tw * tw);
         }
+
+        /// <summary>The front axle centre's radius in a steady turn with the rear axle centre at <paramref name="rearAxleRadius"/>.</summary>
+        public double FrontAxleRadius(double rearAxleRadius)
+        {
+            double a = ToPivot(rearAxleRadius), tw = Wheelbase + PivotBehind;
+            return Math.Sqrt(a * a + tw * tw);
+        }
+
+        /// <summary>
+        /// The centre of a steady turn of rear axle radius <paramref name="rearAxleRadius"/>, to the
+        /// left of <paramref name="pose"/> for <paramref name="side"/> = 1 and to the right for -1.
+        /// </summary>
+        public Point2 TurnCentre(VehiclePose pose, double rearAxleRadius, double side) =>
+            pose.ToWorld(-PivotBehind, side * ToPivot(rearAxleRadius));
+
+        /// <summary>
+        /// The angle of the front wheels (a single wheel at the middle of the front axle) that
+        /// makes the rear axle centre's path curve at <paramref name="curvature"/>, radians, signed
+        /// as the curvature (positive to the left).
+        /// </summary>
+        public double SteerAngle(double curvature)
+        {
+            double k = Math.Abs(curvature);
+            if (k < 1e-12)
+            {
+                return 0;
+            }
+
+            double pivot = 1 / k, d = PivotBehind;
+            double angle = pivot <= d ? Math.PI / 2 : Math.Atan((Wheelbase + d) / Math.Sqrt(pivot * pivot - d * d));
+            return Math.Sign(curvature) * angle;
+        }
+
+        private double ToPivot(double rearAxleRadius) =>
+            Math.Sqrt(Math.Max(0, rearAxleRadius * rearAxleRadius - PivotBehind * PivotBehind));
+
+        private double FromPivot(double pivotRadius) =>
+            Math.Sqrt(pivotRadius * pivotRadius + PivotBehind * PivotBehind);
 
         /// <summary>
         /// Steady-turn radius of a point of the vehicle, given in the vehicle frame, when the outer
@@ -606,10 +671,10 @@ namespace PointerPath.Core.Vehicles
         /// </summary>
         public double RadiusOfPoint(double outerWheelRadius, VehiclePoint point, bool left)
         {
-            double rr = RearAxleRadius(outerWheelRadius);
+            double rp = PivotRadius(outerWheelRadius);
             double lateral = left ? point.Y : -point.Y; // distance towards the centre of the turn
-            double d = rr - lateral;
-            return Math.Sqrt(d * d + point.X * point.X);
+            double d = rp - lateral, along = point.X + PivotBehind;
+            return Math.Sqrt(d * d + along * along);
         }
 
         public VehiclePoint FrontAxleCentre => new VehiclePoint(Wheelbase, 0);

@@ -258,6 +258,34 @@ namespace PointerPath.Core.Vehicles
         }
 
         /// <summary>
+        /// Gives the HRV the turning wheelbase it is shipped with (its tandem pair turns about a
+        /// point behind the centre of the pair), where a copy of the conventions saved before that
+        /// was added has none. Only a vehicle with AS 2890.2's HRV dimensions (wheelbase, overhangs,
+        /// width and rear pair) and no turning wheelbase of its own is changed.
+        /// Returns the names of the vehicles corrected.
+        /// </summary>
+        public List<string> CorrectTandemTurning()
+        {
+            bool Same(double a, double b) => Math.Abs(a - b) < 1e-6;
+            var corrected = new List<string>();
+            foreach (KeyValuePair<string, DesignVehicle> kv in Vehicles)
+            {
+                DesignVehicle v = kv.Value;
+                if (v.TurningWheelbase <= 0 && !v.IsArticulated && v.RearAxles == 2 && Same(v.AxleSpacing, 1.4)
+                    && Same(v.Wheelbase, 6.6) && Same(v.FrontOverhang, 2.4) && Same(v.RearOverhang, 3.5) && Same(v.Width, 2.5))
+                {
+                    v.TurningWheelbase = HrvTurningWheelbase;
+                    corrected.Add(kv.Key);
+                }
+            }
+
+            return corrected;
+        }
+
+        /// <summary>The HRV's turning wheelbase, as turn-paths.json ships it: fitted to AS 2890.2 Figure 5.3.</summary>
+        public const double HrvTurningWheelbase = 6.85;
+
+        /// <summary>
         /// Takes out the vehicles that tow trailers, and returns their names. Trailers are switched
         /// off in the add-in until the turning of rigid vehicles is settled; the engine still has
         /// them, for when they come back.

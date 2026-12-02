@@ -224,6 +224,15 @@ namespace PointerPath.BricsCAD
                               "Paths drawn before will change when edited. Save as defaults in the dialog to keep the correction.");
                 }
 
+                // A copy saved before the HRV turned about a point behind its tandem pair.
+                List<string> tandem = conventions.CorrectTandemTurning();
+                if (tandem.Count > 0)
+                {
+                    notes.Add($"{string.Join(" and ", tandem)}: now turns about a point 0.25 m behind the centre of its tandem pair (turning_wheelbase {TurnPathConventions.HrvTurningWheelbase} m), " +
+                              $"which {path} didn't have, so its inside line matches AS 2890.2 Figure 5.3 past 90 degrees. " +
+                              "Paths drawn before will change when edited. Save as defaults in the dialog to keep the correction.");
+                }
+
                 // Vehicles with trailers are switched off for now.
                 List<string> towing = conventions.RemoveVehiclesWithTrailers();
                 if (towing.Count > 0)
