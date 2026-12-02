@@ -12,12 +12,7 @@ namespace PointerPath.Core.Tests
     /// <summary>A vehicle's legend: its side view, dimensioned, with its name and turning figures.</summary>
     public class VehicleLegendTests
     {
-        private static TurnPathConventions Conventions()
-        {
-            TurnPathConventions c = TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "turn-paths.json"));
-            c.RemoveVehiclesWithTrailers();
-            return c;
-        }
+        private static TurnPathConventions Conventions() => TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "turn-paths.json"));
 
         private static List<string> Texts(VehicleLegendDrawing d) => d.Entities.OfType<TextSpec>().Select(t => t.Text).ToList();
 

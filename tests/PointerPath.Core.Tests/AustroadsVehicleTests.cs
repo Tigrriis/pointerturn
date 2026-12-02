@@ -17,13 +17,8 @@ namespace PointerPath.Core.Tests
     /// </summary>
     public class AustroadsVehicleTests
     {
-        /// <summary>The shipped vehicles, and the combinations held back from them while trailers are switched off.</summary>
-        private static TurnPathConventions Conventions()
-        {
-            TurnPathConventions c = TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "turn-paths.json"));
-            c.AddMissingVehicles(TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "articulated-vehicles.json")));
-            return c;
-        }
+        /// <summary>The shipped vehicles.</summary>
+        private static TurnPathConventions Conventions() => TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "turn-paths.json"));
 
         private static double Dist(Point2 a, Point2 b) => Segment.Dist(a, b);
 
@@ -173,6 +168,86 @@ namespace PointerPath.Core.Tests
             DesignVehicle tooFar = hrv.Clone();
             tooFar.TurningWheelbase = 6.6 + 3.6;
             Assert.Contains(tooFar.Validate(), p => p.Contains("turning_wheelbase"));
+        }
+
+        [Fact]
+        public void TheArticulatedVehicleIsAsTheStandardDimensionsItAndTowsAsTheEquationsSay()
+        {
+            DesignVehicle v = Conventions().Vehicle("AV");
+            Assert.Empty(v.Validate());
+            TrailerUnit trailer = v.Trailers.Single();
+
+            // Figure 2.1(d) and Table 2.1: 19.0 long, 14.5 wheelbase (front axle to the trailer's group, by the kingpin).
+            Assert.Equal(19.0, v.FrontOverhang + v.Wheelbase - v.Hitch + trailer.Wheelbase + trailer.RearOverhang, 9);
+            Assert.Equal(14.5, v.Wheelbase - v.Hitch + trailer.Wheelbase, 9);
+            Assert.Equal(12.5, v.OuterWheelRadius(v.RearAxleRadius(12.5)), 9);
+
+            // The swept circle (the prime mover's front corner on full lock): 26.54 against the table's 26.6.
+            double rho = v.RearAxleRadius(12.5);
+            double corner = 2 * Math.Sqrt(Math.Pow(rho + v.Width / 2, 2) + Math.Pow(v.Wheelbase + v.FrontOverhang, 2));
+            Assert.InRange(corner - 26.6, -0.07, 0);
+
+            // The trailer is towed by its kingpin, 0.4 m ahead of the drive pair, and its axle group can't
+            // slip sideways: dθ/ds = (sin φ + h κ cos φ) / L, φ the fold and κ the prime mover's curvature.
+            // Integrated independently (Runge-Kutta, fine steps) along a run of arcs, the trailer ends
+            // within a thousandth of a degree of where the simulator has it.
+            var segments = new List<Segment>();
+            Point2 p = new Point2(0, 0);
+            double heading = 0;
+            void Line(double length)
+            {
+                var end = new Point2(p.X + length * Math.Cos(heading), p.Y + length * Math.Sin(heading));
+                segments.Add(new LineSegment(p, end));
+                p = end;
+            }
+
+            void Arc(double radius, double deg)
+            {
+                double side = Math.Sign(deg);
+                var centre = new Point2(p.X - Math.Sin(heading) * radius * side, p.Y + Math.Cos(heading) * radius * side);
+                var arc = new ArcSegment(centre, radius, Math.Atan2(p.Y - centre.Y, p.X - centre.X), deg * Math.PI / 180);
+                segments.Add(arc);
+                p = arc.End;
+                heading += deg * Math.PI / 180;
+            }
+
+            Line(5);
+            Arc(rho, 120);
+            Arc(1.5 * rho, -60);
+            Line(10);
+            var path = new Path2(segments, false);
+            TurnPathResult r = TurnPathSimulator.Simulate(new TurnPathRequest { Vehicle = v, Path = path, Reference = v.RearAxleCentre, Step = 0.05, InitialTrailerHeadings = new[] { 0.0 } });
+
+            // The prime mover's curvature at s along the path: 0 on the straights, ±1/radius on the arcs.
+            double Curvature(double s)
+            {
+                foreach (Segment seg in segments)
+                {
+                    if (s <= seg.Length + 1e-12)
+                    {
+                        return seg is ArcSegment a ? Math.Sign(a.Sweep) / a.Radius : 0;
+                    }
+
+                    s -= seg.Length;
+                }
+
+                return 0;
+            }
+
+            double Rate(double s, double th) =>
+                (Math.Sin(path.TangentAt(s) - th) + v.Hitch * Curvature(s) * Math.Cos(path.TangentAt(s) - th)) / trailer.Wheelbase;
+            double t1 = 0;
+            int n = 40000;
+            double ds = path.Length / n;
+            for (int i = 0; i < n; i++)
+            {
+                double s = i * ds;
+                double k1 = Rate(s, t1), k2 = Rate(s + ds / 2, t1 + ds / 2 * k1), k3 = Rate(s + ds / 2, t1 + ds / 2 * k2), k4 = Rate(s + ds, t1 + ds * k3);
+                t1 += ds / 6 * (k1 + 2 * k2 + 2 * k3 + k4);
+            }
+
+            Assert.Equal(t1 * 180 / Math.PI, r.Trailers[0].Poses[r.Poses.Count - 1].Heading * 180 / Math.PI, 3);
+            Assert.InRange(r.MaxArticulationDeg, 45, 55);
         }
 
         [Fact]
@@ -391,8 +466,8 @@ namespace PointerPath.Core.Tests
             Assert.Equal(2, saved.Vehicles.Count);
 
             List<string> added = saved.AddMissingVehicles(Conventions());
-            Assert.Equal(new[] { "SRV", "MRV", "HRV", "Service 8.8 m", "Truck 12.5 m", "Semi 19 m", "B-double 25 m", "B-double 26 m" }, added);
-            Assert.Equal(10, saved.Vehicles.Count);
+            Assert.Equal(new[] { "SRV", "MRV", "HRV", "Service 8.8 m", "Truck 12.5 m", "AV", "Semi 19 m", "B-double 25 m", "B-double 26 m" }, added);
+            Assert.Equal(11, saved.Vehicles.Count);
             Assert.Equal(0.45, saved.Vehicles["B99"].ClearanceOutside);      // their own edits stay
             Assert.Equal(19.0, saved.Vehicle("semi 19 m").OverallLength, 9);
 

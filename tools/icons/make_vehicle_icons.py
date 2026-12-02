@@ -163,6 +163,45 @@ def truck(length, box_top, cab_from, cab_top, wheels, r=8):
     return icon
 
 
+def articulated(length, trailers, cab_top=10.5, r=6, curtain=False):
+    """A prime mover and its trailers: a cab-over prime mover with a pair of drive axles at the
+    front, and behind it each trailer, from the back, in `trailers` as (length, axles, top): a box
+    with its axle group at the back. A trailer's front rides over the axles of the one ahead
+    (on the prime mover, over its drive axles), so the boxes are drawn with a small gap between.
+    With `curtain`, the boxes are curtain-siders: the curtain's folds cut in."""
+    c = length - 31                     # the cab's back
+    icon = Icon(length)
+    icon.rect(1.5, 37, length - 1, 42.5, r=1.5)                 # the chassis and the trailers' frames
+    x = 0
+    boxes = []
+    for i, (tl, axles, top) in enumerate(trailers):
+        end = x + tl
+        icon.rect(x, top, end, 38.5, r=2)
+        boxes.append((x, end, top))
+        # The last trailer's axles are near its back; a lead trailer's are at its back, under the
+        # coupling, with the trailer behind riding over them.
+        first = x + r + 3 if i == 0 else x - 1.1 - (axles - 1) * (2 * r + 3) / 2
+        for k in range(axles):
+            icon.wheel(first + k * (2 * r + 3), r)
+        x = end + 2.2                   # the gap to the next one
+    t = cab_top
+    icon.poly([(c, 42.5), (c, t), (c + 20, t), (c + 28.5, t + 12), (c + 31, t + 14.5), (c + 31, 42.5)],
+              r=[1.5, 3, 4, 2, 3, 2.5])
+    icon.rect(c - 2.2, t + 2, c, 42.5, fill=False)              # the gap behind the cab
+    icon.poly([(c + 8.5, t + 3.5), (c + 18.6, t + 3.5), (c + 24.8, t + 12.4), (c + 8.5, t + 12.4)], fill=False, r=1.4)
+    icon.rect(c + 28.2, 31, c + 31, 34.5, fill=False, r=0.8)
+    if curtain:
+        for x0, x1, top in boxes:
+            n = int((x1 - x0) // 9)
+            for k in range(1, n):
+                xc = x0 + k * (x1 - x0) / n
+                icon.rect(xc - 0.6, top + 3, xc + 0.6, 34.5, fill=False)
+    icon.wheel(c + 16, r)                                       # the steer axle
+    for k in range(2):
+        icon.wheel(c - 15 - k * (2 * r + 3), r)               # the drive axles
+    return icon
+
+
 ICONS = {
     # AS/NZS 2890.1 B85, the 85th percentile car: 4.91 x 1.87 m, wheelbase 2.8 m. Drawn from a
     # large sedan of that size, the Ford Falcon (BA): 4.916 x 1.864 m, 1.444 m high, wheelbase
@@ -190,6 +229,13 @@ ICONS = {
     "srv": ("SRV small rigid vehicle", truck(100, box_top=9, cab_from=69, cab_top=14.5, wheels=(19, 84), r=7.5)),
     "mrv": ("MRV medium rigid vehicle", truck(122, box_top=5, cab_from=91, cab_top=10.5, wheels=(26, 106))),
     "hrv": ("HRV heavy rigid vehicle", truck(148, box_top=2, cab_from=117, cab_top=8.5, wheels=(22, 42, 132))),
+    # Vehicles with trailers, longer again but squeezed to fit the same card: AS 2890.2's 19 m
+    # articulated vehicle (a van, as at a loading dock), Austroads' 19 m semi-trailer (a
+    # curtain-sider, so the two can be told apart) and its 25 and 26 m B-doubles.
+    "av": ("AV articulated vehicle", articulated(150, [(112, 3, 2)])),
+    "semi19m": ("Semi-trailer, 19 m", articulated(150, [(112, 3, 2)], curtain=True)),
+    "bdouble25m": ("B-double, 25 m", articulated(146, [(57, 3, 4), (55, 3, 4)], cab_top=12, r=4.8)),
+    "bdouble26m": ("B-double, 26 m", articulated(150, [(60, 3, 4), (56, 3, 4)], cab_top=12, r=4.8)),
 }
 
 

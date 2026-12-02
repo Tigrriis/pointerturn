@@ -28,7 +28,7 @@ namespace PointerPath.BricsCAD
         /// vehicle's length. Later, once trailers are switched back on: the 19 m articulated
         /// vehicle, the A-double and the B-double, as a second row.
         /// </summary>
-        private static readonly string[] Offered = { "B85", "B99", "SRV", "MRV", "HRV" };
+        private static readonly string[] Offered = { "B85", "B99", "SRV", "MRV", "HRV", "AV", "Semi 19 m", "B-double 25 m", "B-double 26 m" };
 
         /// <summary>The vehicles the dialogs offer, in the order of their cards.</summary>
         internal static IReadOnlyList<string> OfferedVehicles => Offered;
@@ -146,12 +146,23 @@ namespace PointerPath.BricsCAD
             {
                 button.CheckedChanged += (s, e) =>
                 {
+                    if (button.Checked)
+                    {
+                        VehicleChosen(Conventions.Vehicles[(string)button.Tag!]);
+                    }
+
                     if (button.Checked && !_loading)
                     {
                         Conventions.DefaultVehicle = (string)button.Tag!;
                         Remember();
                     }
                 };
+            }
+
+            RadioButton? chosen = _vehicles.FirstOrDefault(b => b.Checked);
+            if (chosen != null)
+            {
+                VehicleChosen(Conventions.Vehicles[(string)chosen.Tag!]);
             }
 
             _units.SelectedIndexChanged += (s, e) =>
@@ -198,6 +209,11 @@ namespace PointerPath.BricsCAD
             };
 
             _loading = false;
+        }
+
+        /// <summary>When a vehicle is chosen, and for the one chosen when the dialog opens: for options that depend on it.</summary>
+        protected virtual void VehicleChosen(DesignVehicle vehicle)
+        {
         }
 
         /// <summary>What stops GO (something typed that can't be used), or null.</summary>
@@ -311,7 +327,9 @@ namespace PointerPath.BricsCAD
         {
             try
             {
-                Stream? stream = typeof(VehicleDialog).Assembly.GetManifestResourceStream($"PointerPath.BricsCAD.Resources.vehicle_{vehicle.ToLowerInvariant()}.png");
+                // Named for the vehicle in lower case, letters and digits only: "B-double 25 m" is vehicle_bdouble25m.png.
+                string file = new string(vehicle.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+                Stream? stream = typeof(VehicleDialog).Assembly.GetManifestResourceStream($"PointerPath.BricsCAD.Resources.vehicle_{file}.png");
                 if (stream == null)
                 {
                     return null;

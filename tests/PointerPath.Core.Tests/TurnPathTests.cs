@@ -485,14 +485,13 @@ namespace PointerPath.Core.Tests
         }
 
         [Fact]
-        public void CarsSavedBackToFrontAreTurnedRoundAndTrailersLeftOut()
+        public void CarsSavedBackToFrontAreTurnedRound()
         {
-            // The shipped file has the cars the right way round, and nothing that tows.
+            // The shipped file has the cars the right way round.
             TurnPathConventions shipped = Conventions();
             Assert.Empty(shipped.CorrectReversedCars());
             Assert.Empty(shipped.CorrectCarRadius());
-            Assert.Empty(shipped.RemoveVehiclesWithTrailers());
-            Assert.Equal(new[] { "B99", "B85", "SRV", "MRV", "HRV", "Service 8.8 m", "Truck 12.5 m" }, shipped.Vehicles.Keys);
+            Assert.Equal(new[] { "B99", "B85", "SRV", "MRV", "HRV", "Service 8.8 m", "Truck 12.5 m", "AV", "Semi 19 m", "B-double 25 m", "B-double 26 m" }, shipped.Vehicles.Keys);
             Assert.Equal(0.92, shipped.Vehicle("B85").FrontOverhang);
             Assert.Equal(1.2, shipped.Vehicle("B99").RearOverhang);
 
@@ -525,8 +524,8 @@ namespace PointerPath.Core.Tests
                 Assert.False(saved.Vehicle("My car").RadiusToBodySide);
                 Assert.Empty(saved.CorrectCarRadius());
 
-                Assert.Equal(new[] { "Semi" }, saved.RemoveVehiclesWithTrailers());
-                Assert.Equal(new[] { "B85", "B99", "My car" }, saved.Vehicles.Keys);
+                Assert.Equal(new[] { "B85", "B99", "My car", "Semi" }, saved.Vehicles.Keys);
+                Assert.True(saved.Vehicle("Semi").IsArticulated);
             }
             finally
             {

@@ -100,7 +100,8 @@ namespace PointerPath.BricsCAD
             TurnPathConventions conventions = LoadConventions(ed, out _);
             TurnPathChoice choice = DriveChoice(conventions, doc.Database.Insunits.ToString());
             ed.WriteMessage($"\nPointerPath: quick drive with the {choice.Vehicle.Name} (turn radius {choice.Radius:0.##} m)" +
-                            $"{(choice.TurnWheelsWhenStationary ? ", turning the wheels while stopped" : "")}, " +
+                            $"{(choice.TurnWheelsWhenStationary ? ", turning the wheels while stopped" : "")}" +
+                            $"{(choice.ReverseEntry && choice.Vehicle.IsArticulated ? ", reversing in as AS 2890.2 does" : "")}, " +
                             $"{(choice.CheckConflicts ? "detecting conflicts" : "not detecting conflicts")}, in a drawing in {choice.Units.Name}. PTDRIVE changes these.");
 
             // Units that look wrong for the drawing are asked about once for each file; after that, said here.
@@ -176,6 +177,7 @@ namespace PointerPath.BricsCAD
                 Turns = c.DriveTurnsMode,
                 ArrivalHeading = c.DriveArrivalHeading,
                 TurnWheelsWhenStationary = c.DriveTurnWheelsWhenStationary,
+                ReverseEntry = c.DriveReverseEntry,
                 ConflictLayers = c.ObstructionLayers.ToList(),
                 SolveLayers = c.SolveLayers.ToList(),
                 ObstructionLayers = c.ObstructionLayers.ToList(),
@@ -314,9 +316,10 @@ namespace PointerPath.BricsCAD
                         return;
                     }
                 }
-                else if (record.Mode == "drive" && !choice.ArrivalHeading)
+                else if (record.Mode == "drive" && !choice.ArrivalHeading && !(choice.ReverseEntry && choice.Vehicle.IsArticulated))
                 {
-                    // Arrival directions switched off in the dialog: the destinations become free again.
+                    // Arrival directions switched off in the dialog (and not reversing in, which needs
+                    // them): the destinations become free again.
                     foreach (DriveStop stop in record.Stops)
                     {
                         stop.HeadingDeg = null;
@@ -387,6 +390,7 @@ namespace PointerPath.BricsCAD
             r.Reverse = c.Reverse;
             r.Turns = c.Turns == TurnPathBuilder.DriveTurns.Corner ? "corner" : "arc";
             r.TurnWheelsWhenStationary = c.TurnWheelsWhenStationary;
+            r.ReverseEntry = c.ReverseEntry;
             r.ClearanceInside = c.ClearanceInside;
             r.ClearanceOutside = c.ClearanceOutside;
             r.Layers = c.Style.Layers.Clone();
@@ -601,7 +605,8 @@ namespace PointerPath.BricsCAD
 
             var startPose = new VehiclePose(r.StartPoint, r.HeadingDeg * Math.PI / 180);
             int kept = legs.Count; // legs that were already there can't be undone past
-            bool askHeading = c.ArrivalHeading;
+            // Reversing in as the standard does is to a destination and a direction: ask for both.
+            bool askHeading = c.ArrivalHeading || (r.ReverseEntry && v.IsArticulated);
             while (true)
             {
                 VehiclePose from = legs.Count > 0 ? legs[legs.Count - 1].End : startPose;
@@ -678,7 +683,7 @@ namespace PointerPath.BricsCAD
                                 return null;
                             }
 
-                            TurnPathBuilder.DriveLeg? leg = TurnPathBuilder.DriveToPose(v, from, target, Math.Atan2(cursor.Y - target.Y, cursor.X - target.X), r.Radius, null, towed);
+                            TurnPathBuilder.DriveLeg? leg = TurnPathBuilder.DriveToPose(v, from, target, Math.Atan2(cursor.Y - target.Y, cursor.X - target.X), r.Radius, null, towed, r.ReverseEntry);
                             if (leg == null)
                             {
                                 return null;
@@ -698,7 +703,7 @@ namespace PointerPath.BricsCAD
                     }
                 }
 
-                TurnPathBuilder.DriveLeg? chosen = ManoeuvrePlanner.Leg(v, from, stop, r.Radius, r.TurnsKind, towed, wheels, r.TurnWheelsWhenStationary);
+                TurnPathBuilder.DriveLeg? chosen = ManoeuvrePlanner.Leg(v, from, stop, r.Radius, r.TurnsKind, towed, wheels, r.TurnWheelsWhenStationary, r.ReverseEntry);
                 if (chosen == null)
                 {
                     ed.WriteMessage(stop.HeadingDeg != null

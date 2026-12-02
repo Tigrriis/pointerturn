@@ -45,9 +45,15 @@ namespace PointerPath.BricsCAD
 
             try
             {
+                // The side view is of a rigid vehicle: vehicles with trailers get no legend yet.
                 List<DesignVehicle> vehicles = every
-                    ? VehicleDialog.OfferedVehicles.Where(conventions.Vehicles.ContainsKey).Select(name => conventions.Vehicles[name]).ToList()
+                    ? VehicleDialog.OfferedVehicles.Where(conventions.Vehicles.ContainsKey).Select(name => conventions.Vehicles[name]).Where(v => !v.IsArticulated).ToList()
                     : new List<DesignVehicle> { conventions.Vehicle(null) };
+                if (vehicles.Count == 0 || vehicles[0].IsArticulated)
+                {
+                    ed.WriteMessage($"\nPointerPath: the {conventions.Vehicle(null).Name} tows a trailer, and legends are drawn for rigid vehicles only for now. Choose another vehicle.\n");
+                    return;
+                }
 
                 PromptPointResult pick = ed.GetPoint(new PromptPointOptions(every
                     ? "\nLower left corner of the first legend: "

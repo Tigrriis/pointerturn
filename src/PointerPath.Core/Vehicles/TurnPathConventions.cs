@@ -45,6 +45,9 @@ namespace PointerPath.Core.Vehicles
         /// <summary>Drive mode: set the wheels before each forward leg moves off, rather than carrying on from where the last leg left them.</summary>
         public bool DriveTurnWheelsWhenStationary { get; set; }
 
+        /// <summary>Drive, vehicles with trailers: reverse into a stop with a heading as AS 2890.2 does (full lock, instantaneous lock changes).</summary>
+        public bool DriveReverseEntry { get; set; }
+
         /// <summary>Drive mode: ask for the direction the vehicle faces at each destination.</summary>
         public bool DriveArrivalHeading { get; set; }
 
@@ -284,22 +287,6 @@ namespace PointerPath.Core.Vehicles
 
         /// <summary>The HRV's turning wheelbase, as turn-paths.json ships it: fitted to AS 2890.2 Figure 5.3.</summary>
         public const double HrvTurningWheelbase = 6.85;
-
-        /// <summary>
-        /// Takes out the vehicles that tow trailers, and returns their names. Trailers are switched
-        /// off in the add-in until the turning of rigid vehicles is settled; the engine still has
-        /// them, for when they come back.
-        /// </summary>
-        public List<string> RemoveVehiclesWithTrailers()
-        {
-            List<string> towing = Vehicles.Where(kv => kv.Value.IsArticulated).Select(kv => kv.Key).ToList();
-            foreach (string name in towing)
-            {
-                Vehicles.Remove(name);
-            }
-
-            return towing;
-        }
 
         public void Save(string path)
         {
