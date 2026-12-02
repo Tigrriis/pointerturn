@@ -37,11 +37,6 @@ way out. Nothing in between knows what the drawing is drawn in.
 
 ## Core
 
-- **Trailers are switched off.** The engine below still tows and reverses them, and the tests
-  still run it, but the add-in leaves out any vehicle with trailers when it reads the vehicle file
-  (`TurnPathConventions.RemoveVehiclesWithTrailers`), and the shipped file has none: the Austroads
-  combinations are kept in `tests/PointerPath.Core.Tests/articulated-vehicles.json`. To bring them
-  back, move them into `turn-paths.json` and take that call out of `PointerPathSettings`.
 - **Vehicles** (`DesignVehicle`, `TrailerUnit`): dimensions, axle groups, the minimum turn radius
   (measured at the front axle on the outside of the turn: to the wheel's centre, its tyre's
   outer edge or the body's side, as the vehicle's standard has it), clearances and any trailers. They are data in
@@ -76,7 +71,12 @@ way out. Nothing in between knows what the drawing is drawn in.
   last turn is a pivot turn (`PivotTurns`): a swing and a turn that take the combination from in
   line on the straight before it to in line at the end, so the straight is backed down in line and
   the trailers fold only in the turn. The swings for each angle of turn are found once per
-  combination and radius and kept.
+  combination and radius and kept. With the record's `reverse_entry` a heading is reached by
+  `TurnPathBuilder.ReverseEntry` instead, AS 2890.2's manoeuvre at full lock: straight, a jack arc,
+  an opposite arc to the heading, straight. With the two arcs' angles tied by the heading, the
+  straights are fixed by the destination, so the one unknown, the jack angle, is root-found until
+  the trailer headings the path needs at its start (`TrailerHeadingsToReverse`) are the ones the
+  trailers have. That needs no lock in hand: on its line the reverse is the exact replay.
 - **Solver** (`ManoeuvreSolver`): a hybrid A* search over position, heading and direction of travel,
   on a 0.25 m and 5 degree grid, stepping along full-lock arcs and straights, and finishing with
   turn-straight-turn paths to the target or to a straight run-in to it. Every step is tested by

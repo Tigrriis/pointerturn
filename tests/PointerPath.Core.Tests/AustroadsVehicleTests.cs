@@ -17,13 +17,8 @@ namespace PointerPath.Core.Tests
     /// </summary>
     public class AustroadsVehicleTests
     {
-        /// <summary>The shipped vehicles, and the combinations held back from them while trailers are switched off.</summary>
-        private static TurnPathConventions Conventions()
-        {
-            TurnPathConventions c = TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "turn-paths.json"));
-            c.AddMissingVehicles(TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "articulated-vehicles.json")));
-            return c;
-        }
+        /// <summary>The shipped vehicles.</summary>
+        private static TurnPathConventions Conventions() => TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "turn-paths.json"));
 
         private static double Dist(Point2 a, Point2 b) => Segment.Dist(a, b);
 

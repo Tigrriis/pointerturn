@@ -75,6 +75,13 @@ namespace PointerPath.Core.Vehicles
         /// </summary>
         public bool TurnWheelsWhenStationary { get; set; }
 
+        /// <summary>
+        /// Drive, vehicles with trailers: a stop with a heading is reversed into as AS 2890.2 Clause
+        /// 5.3.1(b) does, at full lock with instantaneous lock changes: swing out, opposite lock until
+        /// in line, then straight back.
+        /// </summary>
+        public bool ReverseEntry { get; set; }
+
         public List<DriveStop> Stops { get; set; } = new List<DriveStop>();
 
         /// <summary>Follow: the curve's handle, and a point near the end the vehicle starts from.</summary>
@@ -448,7 +455,7 @@ namespace PointerPath.Core.Vehicles
                     double? wheels = null;                    // and which way it left the front wheels pointing
                     for (int i = 0; i < r.Stops.Count; i++)
                     {
-                        TurnPathBuilder.DriveLeg? leg = Leg(v, pose, r.Stops[i], r.Radius, r.TurnsKind, trailers, wheels, r.TurnWheelsWhenStationary);
+                        TurnPathBuilder.DriveLeg? leg = Leg(v, pose, r.Stops[i], r.Radius, r.TurnsKind, trailers, wheels, r.TurnWheelsWhenStationary, r.ReverseEntry);
                         if (leg == null)
                         {
                             throw new ArgumentException($"The {v.Name} can't reach destination {i + 1} in one leg at a {r.Radius:0.##} m radius: it is too close, inside the turning circle, or would need more than a half turn" +
@@ -566,14 +573,15 @@ namespace PointerPath.Core.Vehicles
         /// <paramref name="trailers"/> is which way each trailer faces at the start (radians; null:
         /// straight behind the vehicle), and <paramref name="wheels"/> which way the front wheels
         /// point (radians; null: straight ahead): both as the last leg left them. With
-        /// <paramref name="turnWheelsWhenStationary"/> the wheels are set afresh before a forward leg.
+        /// <paramref name="turnWheelsWhenStationary"/> the wheels are set afresh before a forward leg;
+        /// with <paramref name="reverseEntry"/> a vehicle with trailers reverses in as AS 2890.2 does.
         /// </summary>
         public static TurnPathBuilder.DriveLeg? Leg(DesignVehicle v, VehiclePose from, DriveStop stop, double radius, TurnPathBuilder.DriveTurns turns, IReadOnlyList<double>? trailers = null,
-            double? wheels = null, bool turnWheelsWhenStationary = false)
+            double? wheels = null, bool turnWheelsWhenStationary = false, bool reverseEntry = false)
         {
             var target = new Point2(stop.Point[0], stop.Point[1]);
             return stop.HeadingDeg is double h
-                ? TurnPathBuilder.DriveToPose(v, from, target, h * Math.PI / 180, radius, null, trailers)
+                ? TurnPathBuilder.DriveToPose(v, from, target, h * Math.PI / 180, radius, null, trailers, reverseEntry)
                 : TurnPathBuilder.DriveTo(v, from, target, radius, null, turns, trailers, wheels, turnWheelsWhenStationary);
         }
 

@@ -561,10 +561,12 @@ namespace PointerPath.Core.Vehicles
         /// A vehicle with trailers reverses its last trailer's axle group to the target, with the
         /// combination in line on the heading: see <see cref="ReverseTowed"/>.
         /// <paramref name="trailerHeadings"/> is which way each trailer faces at the start (radians,
-        /// front to back; null: straight behind).
+        /// front to back; null: straight behind). With <paramref name="reverseEntry"/> it reverses in
+        /// as AS 2890.2 does, at full lock with instantaneous lock changes (see <see cref="ReverseEntry"/>),
+        /// falling back to <see cref="ReverseTowed"/> when that manoeuvre can't be made from where it is.
         /// </summary>
         public static DriveLeg? DriveToPose(DesignVehicle v, VehiclePose start, Point2 target, double arrivalHeading, double? outerWheelRadius = null, bool? reverse = null,
-            IReadOnlyList<double>? trailerHeadings = null)
+            IReadOnlyList<double>? trailerHeadings = null, bool reverseEntry = false)
         {
             double radius = outerWheelRadius ?? v.MinTurnRadius;
             if (radius < v.MinTurnRadius - 1e-9)
@@ -579,7 +581,8 @@ namespace PointerPath.Core.Vehicles
                 DriveLeg? leg;
                 if (back && v.IsArticulated)
                 {
-                    leg = ReverseTowed(v, start, trailerHeadings, target, arrivalHeading, radius, DriveTurns.Arc);
+                    leg = (reverseEntry ? ReverseEntry(v, start, trailerHeadings, target, arrivalHeading, radius) : null)
+                        ?? ReverseTowed(v, start, trailerHeadings, target, arrivalHeading, radius, DriveTurns.Arc);
                 }
                 else
                 {
@@ -793,6 +796,183 @@ namespace PointerPath.Core.Vehicles
 
         /// <summary>The most the vehicle swings its front out at the start of a reverse to set its trailers up.</summary>
         public const double MaxSwingDeg = 75;
+
+        /// <summary>
+        /// The reverse entry manoeuvre of AS 2890.2 Clause 5.3.1(b), for a vehicle with trailers:
+        /// from where it stopped, it reverses straight, applies full lock and swings its front out so
+        /// the trailer folds the way the dock is (Position 2), applies the opposite full lock and
+        /// reverses until the whole combination is in line with the dock (Position 3), then reverses
+        /// straight in until its last trailer's axle group is at <paramref name="target"/>, the
+        /// combination facing <paramref name="arrivalHeading"/> (Position 4). As the standard's
+        /// templates assume (Clause 5.3.2), the lock changes are instantaneous and at full lock, so
+        /// this is the least room the manoeuvre takes: a driver has nothing to spare for correcting.
+        ///
+        /// How far it swings out is what sets the trailer up: the swing is solved so that the
+        /// trailers start where the path needs them. Null when there is no such swing, or it would
+        /// need the combination to reverse forwards of where it is or past the target.
+        /// </summary>
+        public static DriveLeg? ReverseEntry(DesignVehicle v, VehiclePose start, IReadOnlyList<double>? trailerHeadings, Point2 target, double arrivalHeading, double radius, double step = 0.02)
+        {
+            if (!v.IsArticulated)
+            {
+                throw new ArgumentException($"The {v.Name} doesn't tow a trailer.");
+            }
+
+            double rho = v.RearAxleRadius(radius);
+            List<double> facing = v.TrailerPoses(start, trailerHeadings).Select(p => p.Heading).ToList();
+            Point2 p0 = start.RearAxle;
+            double t0 = start.Heading + Math.PI;               // reversing: the direction of travel
+            double tf = arrivalHeading + Math.PI;
+            double reach = v.TowedLength;
+            var goal = new Point2(target.X + reach * Math.Cos(arrivalHeading), target.Y + reach * Math.Sin(arrivalHeading));
+            double turn = Angles.Wrap(tf - t0);                 // net change of the direction of travel
+            double cs = Math.Cos(t0), sn = Math.Sin(t0), cf = Math.Cos(tf), sf = Math.Sin(tf);
+            double det = cs * sf - sn * cf;
+            if (Math.Abs(det) < 0.05)
+            {
+                return null;   // already square to the dock or nearly: a straight reverse, or the ordinary planner, does it
+            }
+
+            double maxTurn = MaxLegTurnDeg * Math.PI / 180;
+
+            // The route for a swing out of `swing` radians to `side` (1 = left of travel): straight s0,
+            // the swing, the swing back (as far as it takes to face the dock), straight d.
+            Route? Plan(double side, double swing)
+            {
+                double back = swing - side * turn;   // the swing back, radians, to the other side
+                if (swing < 0 || back < 1e-6 || swing + back > maxTurn)
+                {
+                    return null;
+                }
+
+                // Where the two arcs take the axle, from the origin, travelling t0.
+                double t = t0, x = 0, y = 0;
+                foreach ((double sd, double ang) in new[] { (side, swing), (-side, back) })
+                {
+                    double t1 = t + sd * ang;
+                    x += sd * rho * (Math.Sin(t1) - Math.Sin(t));
+                    y += -sd * rho * (Math.Cos(t1) - Math.Cos(t));
+                    t = t1;
+                }
+
+                // s0 along t0 and d along tf close the gap to the goal.
+                double gx = goal.X - p0.X - x, gy = goal.Y - p0.Y - y;
+                double s0 = (gx * sf - gy * cf) / det, d = (cs * gy - sn * gx) / det;
+                if (s0 < -1e-6 || d < -1e-6)
+                {
+                    return null;
+                }
+
+                var route = new Route();
+                Point2 p = p0;
+                double heading = t0;
+                if (s0 > 1e-6)
+                {
+                    var e = new Point2(p.X + s0 * cs, p.Y + s0 * sn);
+                    route.Straight(new LineSegment(p, e));
+                    p = e;
+                }
+
+                foreach ((double sd, double ang) in new[] { (side, swing), (-side, back) })
+                {
+                    if (ang < 1e-9)
+                    {
+                        continue;
+                    }
+
+                    var centre = new Point2(p.X - Math.Sin(heading) * rho * sd, p.Y + Math.Cos(heading) * rho * sd);
+                    var arc = new ArcSegment(centre, rho, Math.Atan2(p.Y - centre.Y, p.X - centre.X), sd * ang);
+                    route.Turn(arc);
+                    p = arc.End;
+                    heading += sd * ang;
+                }
+
+                if (d > 1e-6)
+                {
+                    route.Straight(new LineSegment(p, goal));
+                }
+
+                return route;
+            }
+
+            // How far the trailers are from where the route needs them at the start: signed for the
+            // last coupling (what the swing sets), and in all (root sum of squares).
+            (double Signed, double All) Miss(Route? route)
+            {
+                if (route == null)
+                {
+                    return (double.NaN, double.MaxValue);
+                }
+
+                List<double> needs = TurnPathSimulator.TrailerHeadingsToReverse(v, route.Path(), step);
+                double sum = 0, last = 0;
+                for (int k = 0; k < needs.Count; k++)
+                {
+                    last = Angles.Wrap(needs[k] - facing[k]);
+                    sum += last * last;
+                }
+
+                return (last, Math.Sqrt(sum));
+            }
+
+            Route? best = null;
+            double bestMiss = double.MaxValue;
+            const int Steps = 60;
+            foreach (double side in new[] { 1.0, -1.0 })
+            {
+                // Scan the swing for where the miss changes sign, and close in on each.
+                double prevSwing = 0, prevMiss = double.NaN;
+                for (int i = 0; i <= Steps; i++)
+                {
+                    double swing = maxTurn * i / Steps;
+                    double m = Miss(Plan(side, swing)).Signed;
+                    if (!double.IsNaN(m) && !double.IsNaN(prevMiss) && Math.Sign(m) != Math.Sign(prevMiss) && Math.Abs(m - prevMiss) < Math.PI / 2)
+                    {
+                        double lo = prevSwing, hi = swing, mlo = prevMiss;
+                        for (int k = 0; k < 50 && hi - lo > 1e-10; k++)
+                        {
+                            double mid = (lo + hi) / 2, mm = Miss(Plan(side, mid)).Signed;
+                            if (double.IsNaN(mm))
+                            {
+                                break;
+                            }
+
+                            if (Math.Sign(mm) == Math.Sign(mlo))
+                            {
+                                lo = mid;
+                                mlo = mm;
+                            }
+                            else
+                            {
+                                hi = mid;
+                            }
+                        }
+
+                        Route? found = Plan(side, (lo + hi) / 2);
+                        double all = Miss(found).All;
+                        if (found != null && all <= MaxTrailersOutDeg * Math.PI / 180 && (best == null || found.Length < best.Length))
+                        {
+                            best = found;
+                            bestMiss = all;
+                        }
+                    }
+
+                    prevSwing = swing;
+                    prevMiss = m;
+                }
+            }
+
+            if (best == null)
+            {
+                return null;
+            }
+
+            DriveLeg leg = best.ToLeg(
+                new TurnPathRequest { Vehicle = v, Path = best.Path(), Reference = v.RearAxleCentre, Reverse = true, InitialHeading = start.Heading, InitialTrailerHeadings = facing, TurnRadius = radius },
+                back: true);
+            leg.TrailersOutDeg = bestMiss * 180 / Math.PI;
+            return leg;
+        }
 
         /// <summary>
         /// The leg that reverses a vehicle with trailers so that its last trailer's axle group

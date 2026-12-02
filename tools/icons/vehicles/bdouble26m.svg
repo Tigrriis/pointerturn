@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 52" width="152" height="52">
+  <title>B-double, 26 m</title>
+  <defs>
+    <mask id="vehicle-bdouble26m" maskUnits="userSpaceOnUse" x="0" y="0" width="152" height="52">
+      <path fill="#fff" d="M2.5 38.5 Q2.5 37 4 37 L148.5 37 Q150 37 150 38.5 L150 41 Q150 42.5 148.5 42.5 L4 42.5 Q2.5 42.5 2.5 41 Z"/>
+      <path fill="#fff" d="M1 6 Q1 4 3 4 L59 4 Q61 4 61 6 L61 36.5 Q61 38.5 59 38.5 L3 38.5 Q1 38.5 1 36.5 Z"/>
+      <circle fill="#000" cx="8.8" cy="45.2" r="7"/>
+      <circle fill="#fff" cx="8.8" cy="45.2" r="4.8"/>
+      <circle fill="#000" cx="8.8" cy="45.2" r="2.016"/>
+      <circle fill="#000" cx="21.4" cy="45.2" r="7"/>
+      <circle fill="#fff" cx="21.4" cy="45.2" r="4.8"/>
+      <circle fill="#000" cx="21.4" cy="45.2" r="2.016"/>
+      <circle fill="#000" cx="34" cy="45.2" r="7"/>
+      <circle fill="#fff" cx="34" cy="45.2" r="4.8"/>
+      <circle fill="#000" cx="34" cy="45.2" r="2.016"/>
+      <path fill="#fff" d="M63.2 6 Q63.2 4 65.2 4 L117.2 4 Q119.2 4 119.2 6 L119.2 36.5 Q119.2 38.5 117.2 38.5 L65.2 38.5 Q63.2 38.5 63.2 36.5 Z"/>
+      <circle fill="#000" cx="49.5" cy="45.2" r="7"/>
+      <circle fill="#fff" cx="49.5" cy="45.2" r="4.8"/>
+      <circle fill="#000" cx="49.5" cy="45.2" r="2.016"/>
+      <circle fill="#000" cx="62.1" cy="45.2" r="7"/>
+      <circle fill="#fff" cx="62.1" cy="45.2" r="4.8"/>
+      <circle fill="#000" cx="62.1" cy="45.2" r="2.016"/>
+      <circle fill="#000" cx="74.7" cy="45.2" r="7"/>
+      <circle fill="#fff" cx="74.7" cy="45.2" r="4.8"/>
+      <circle fill="#000" cx="74.7" cy="45.2" r="2.016"/>
+      <path fill="#fff" d="M121.5 42.5 Q120 42.5 120 41 L120 15 Q120 12 123 12 L136 12 Q140 12 142.3 15.26 L147.5 22.56 Q148.5 24 149.8 25.25 L149.8 25.25 Q151 26.5 151 28.27 L151 40 Q151 42.5 148.5 42.5 Z"/>
+      <path fill="#000" d="M117.8 14 L120 14 L120 42.5 L117.8 42.5 Z"/>
+      <path fill="#000" d="M128.5 16.9 Q128.5 15.5 129.9 15.5 L137.2 15.5 Q138.6 15.5 139.4 16.65 L144 23.25 Q144.8 24.4 143.4 24.4 L129.9 24.4 Q128.5 24.4 128.5 23 Z"/>
+      <path fill="#000" d="M148.2 31.8 Q148.2 31 149 31 L150.2 31 Q151 31 151 31.8 L151 33.7 Q151 34.5 150.2 34.5 L149 34.5 Q148.2 34.5 148.2 33.7 Z"/>
+      <circle fill="#000" cx="136" cy="45.2" r="7"/>
+      <circle fill="#fff" cx="136" cy="45.2" r="4.8"/>
+      <circle fill="#000" cx="136" cy="45.2" r="2.016"/>
+      <circle fill="#000" cx="105" cy="45.2" r="7"/>
+      <circle fill="#fff" cx="105" cy="45.2" r="4.8"/>
+      <circle fill="#000" cx="105" cy="45.2" r="2.016"/>
+      <circle fill="#000" cx="92.4" cy="45.2" r="7"/>
+      <circle fill="#fff" cx="92.4" cy="45.2" r="4.8"/>
+      <circle fill="#000" cx="92.4" cy="45.2" r="2.016"/>
+    </mask>
+  </defs>
+  <rect width="152" height="52" fill="#111A22" mask="url(#vehicle-bdouble26m)"/>
+</svg>

@@ -48,6 +48,9 @@ namespace PointerPath.BricsCAD
         /// <summary>Drive mode: the wheels are set before each forward leg moves off.</summary>
         public bool TurnWheelsWhenStationary { get; set; }
 
+        /// <summary>Drive mode, vehicles with trailers: reverse into a destination with a direction as AS 2890.2 does.</summary>
+        public bool ReverseEntry { get; set; }
+
         /// <summary>Check the result against linework on the obstruction layers.</summary>
         public bool CheckConflicts { get; set; }
 
@@ -107,6 +110,7 @@ namespace PointerPath.BricsCAD
         private readonly CheckBox _reverse;
         private readonly CheckBox _arrival;
         private readonly CheckBox _stationary;
+        private readonly CheckBox _reverseEntry;
         private readonly CheckBox _checkConflicts;
         private readonly TextBox _obstructions;
         private readonly bool _editing;
@@ -213,6 +217,9 @@ namespace PointerPath.BricsCAD
             _stationary = new CheckBox { Text = "Drive: turn wheels when stationary (set them before each move)", AutoSize = true };
             Row(manoeuvre, null, _stationary, null);
             manoeuvre.SetColumnSpan(_stationary, 2);
+            _reverseEntry = new CheckBox { Text = "Drive: reverse in as AS 2890.2 (trailers; full lock, then opposite lock)", AutoSize = true };
+            Row(manoeuvre, null, _reverseEntry, null);
+            manoeuvre.SetColumnSpan(_reverseEntry, 2);
             _reverse = new CheckBox { Text = "Reverse (drive backwards along the path)", AutoSize = true };
             Row(manoeuvre, null, _reverse, null);
             manoeuvre.SetColumnSpan(_reverse, 2);
@@ -422,6 +429,7 @@ namespace PointerPath.BricsCAD
             _turns.SelectedIndex = r.TurnsKind == TurnPathBuilder.DriveTurns.Corner ? 1 : 0;
             _arrival.Checked = r.Stops.Any(s => s.HeadingDeg != null);
             _stationary.Checked = r.TurnWheelsWhenStationary;
+            _reverseEntry.Checked = r.ReverseEntry;
             _clearInside.Text = Num(r.ClearanceInside);
             _clearOutside.Text = Num(r.ClearanceOutside);
             _drawSwept.Checked = r.Draw.SweptPath;
@@ -618,6 +626,7 @@ namespace PointerPath.BricsCAD
             _turns.SelectedIndex = c.DriveTurnsMode == TurnPathBuilder.DriveTurns.Corner ? 1 : 0;
             _arrival.Checked = c.DriveArrivalHeading;
             _stationary.Checked = c.DriveTurnWheelsWhenStationary;
+            _reverseEntry.Checked = c.DriveReverseEntry;
             _checkConflicts.Checked = c.CheckConflicts;
             _obstructions.Text = string.Join(", ", c.ObstructionLayers);
             _solveLayers.Text = string.Join(", ", c.SolveLayers);
@@ -705,6 +714,7 @@ namespace PointerPath.BricsCAD
             _turns.Enabled = points;
             _arrival.Enabled = points;
             _stationary.Enabled = points;
+            _reverseEntry.Enabled = points;
             if (template || points || solve)
             {
                 _reverse.Checked = false;
@@ -753,6 +763,7 @@ namespace PointerPath.BricsCAD
                 Turns = _turns.SelectedIndex == 1 ? TurnPathBuilder.DriveTurns.Corner : TurnPathBuilder.DriveTurns.Arc,
                 ArrivalHeading = _arrival.Checked,
                 TurnWheelsWhenStationary = _stationary.Checked,
+                ReverseEntry = _reverseEntry.Checked,
                 CheckConflicts = _checkConflicts.Checked,
                 ConflictLayers = LayerPattern.Parse(_obstructions.Text),
                 SolveLayers = LayerPattern.Parse(_solveLayers.Text),
@@ -914,6 +925,7 @@ namespace PointerPath.BricsCAD
                 c.DriveTurns = choice.Turns == TurnPathBuilder.DriveTurns.Corner ? "corner" : "arc";
                 c.DriveArrivalHeading = choice.ArrivalHeading;
                 c.DriveTurnWheelsWhenStationary = choice.TurnWheelsWhenStationary;
+                c.DriveReverseEntry = choice.ReverseEntry;
                 c.CheckConflicts = choice.CheckConflicts;
                 c.ObstructionLayers = choice.ConflictLayers.ToList();
                 c.SolveLayers = choice.SolveLayers.ToList();

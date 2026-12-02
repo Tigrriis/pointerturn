@@ -37,14 +37,14 @@ This is a first cut as a separate add-in, not a finished product.
 
 | Part | State |
 |---|---|
-| Core (vehicles, simulation, swept path, solver, conflicts, ground clearance, licence check) | Built and unit-tested: 140 tests |
+| Core (vehicles, simulation, swept path, solver, conflicts, ground clearance, licence check) | Built and unit-tested: 149 tests |
 | BricsCAD add-in | Built against BricsCAD V26 (the .NET 8 build) and run in it: installed by the installer, it loaded, signed in, and the drawing commands ran. **The .NET Framework build, for V24 and V25, has not been run. Not yet worked through "First things to test"** |
 | AutoCAD add-in | The same source, compiled against Autodesk's AutoCAD 2021 and AutoCAD 2025 APIs: it builds clean for both. **Not yet run in AutoCAD.** Reading Civil 3D surfaces is written from the API reference and untried |
 | Installer | Built on Windows and used to install into a real BricsCAD V26, which then loaded the add-in. Under Wine, against stand-in registry keys: install for all users and for one user, upgrade, uninstall, and the BricsCAD registry entries. **On Windows, upgrading and uninstalling have not been tried, nor has BricsCAD V24 or V25, or AutoCAD.** Not code-signed |
 | Licence check | Unit-tested, and used for real once: a licensed build signed in from BricsCAD against the live website, and the commands then ran. **Not yet seen inside the CAD program: the daily refresh, signing out, the computer limit and a licence running out. Nothing has been run in AutoCAD.** Only the installer's build asks for a licence; a build from source doesn't: see [docs/licensing.md](docs/licensing.md) |
 | Cars (B85, B99) | Checked against AS/NZS 2890.1:2004: the dimensions against Figures B1 and B2, the swept paths against the templates of Figures B3 to B6 (they lie on the printed lines at every angle, with the radius measured as the standard's templates measure it, see [Turning paths](#turning-paths)), and the ground clearance template against Figure C1. The track isn't dimensioned in the standard: Figure B1 scales to 1.60 m (1.62 is used), and Figure B2 isn't drawn to scale across its width |
 | Commercial vehicles (SRV, MRV, HRV) | Checked against AS 2890.2-2002: the dimensions against Table 2.1 and Figure 2.1, the turns against its templates (Figures 5.1 to 5.3: they match, with the HRV turning about a point 0.25 m behind its rear pair), and the ground clearance template against Figure A1. **Not compared with the 2018 edition** |
-| Austroads vehicles | Entered from the dimension drawings in AP-G34-23. **Not yet compared against the published turning templates.** Vehicles with trailers are switched off for now |
+| Austroads vehicles | Entered from the dimension drawings in AP-G34-23. **Not yet compared against the published turning templates** |
 
 See [docs/architecture.md](docs/architecture.md) for the design, and "First things to test" there.
 
@@ -245,6 +245,9 @@ Two things carry over:
 - **Allow turn wheels while stopped**: the wheels are set before each forward move, so every leg is
   on its turning circle from the first metre. It shows red while it is on: it is steering on the
   spot.
+- **Reverse entry (AS 2890.2)**: vehicles with trailers reverse into each destination at full lock, then
+  full opposite lock, then straight, as the standard does (see [Vehicles with trailers](#vehicles-with-trailers)).
+  Greyed out for a rigid vehicle.
 - **Draw settings...**: which parts are drawn (swept path, clearances, vehicle, driven path, wheel
   paths, label, hatch, block) and the layer for each.
 - **Units**: m, mm, in or ft. Until you choose one it follows the drawing's `INSUNITS`.
@@ -417,8 +420,9 @@ and Figure 2.1:
   dimensions are 15.43, 21.66 and 27.92 m against Table 2.1's 15.3, 21.6 and 27.8.
 - Figure 5.1 labels the SRV's rear overhang 1.05; Figures 2.1 and A1 give 1.55, the length only adds up with
   1.55, and Figure 5.1 itself is drawn with 1.55.
-- This is the 2002 edition. **The 2018 edition has not been compared.** The standard's articulated vehicle
-  (AV) waits for trailers to be switched back on.
+- **The AV** (Figure 2.1(d), 19 m prime mover and semi-trailer) turns forwards on Figure 5.4's lines (on
+  average 26 mm from them). Reversing into a dock, see [Vehicles with trailers](#vehicles-with-trailers).
+- This is the 2002 edition. **The 2018 edition has not been compared.**
 
 The MRV and HRV are close to the two Austroads vehicles below but not the same: the standard's turn tighter
 (10.0 and 12.5 m to the tyre's edge), and its HRV has a 6.6 m wheelbase where the Austroads truck has 6.85 m.
@@ -446,10 +450,30 @@ wheelbase and overhangs from the centre of the group.
 Turns are tangential, as the guide's templates are: the vehicle arrives straight and the front wheel
 follows the arc. There is no limit on how fast the steering is wound on.
 
-**Vehicles with trailers are switched off for now.** The 19 m semi-trailer and the B-doubles are no longer
-in the vehicle list, and a vehicle with trailers in your own `turn-paths.json` is left out when the file is
-read (the command line says so). They come back once the turning of rigid vehicles is settled. A path
-drawn with one can't be edited until then.
+### Vehicles with trailers
+
+The AV (AS 2890.2), the 19 m semi-trailer and the 25 and 26 m B-doubles (Austroads Figures 2.7, 2.9 and
+2.10) are in the vehicle list and can be driven. Each trailer is dragged behind the unit ahead of it by the
+towing equation, and it folds no further than `max_articulation_deg` (70 degrees). Forwards, a click is
+where the prime mover goes; a click behind the last trailer reverses that trailer's axle group to there,
+the prime mover steering to bring the trailers round. Reversing is planned with some lock in hand (85% of
+full lock), as a driver keeps it to correct with.
+
+**Reverse entry (AS 2890.2)** in the Drive dialog reverses into a destination as Clause 5.3.1(b) describes:
+full lock to swing the trailer the way the dock is (Position 2), the opposite full lock until the
+combination is in line (Position 3), then straight back (Position 4). As the standard's templates assume,
+the lock changes are instantaneous and at full lock, so this is the least room the manoeuvre takes. It
+asks which way the vehicle faces at each destination (the direction it will face when parked, its back to
+the dock). Where the manoeuvre can't be made from where the vehicle is (too close, or already square to
+the dock), the ordinary reverse is used.
+
+- **From Figure 5.10's 0 degree start**: the AV jacks its trailer 38 degrees, catches it with 128 degrees of
+  opposite lock, and folds at most 51 degrees. It needs its front about 29.3 m along from the bay where the
+  ordinary reverse needs 35 m. The figure draws Position 1 at 25.8 m: its envelopes are tighter at the bay
+  mouth than a lock / opposite lock reverse of this vehicle sweeps, which a real driver can do by feeding the
+  lock on and off, but which the standard doesn't describe well enough to model.
+- **Not offered** for vehicles with trailers: solving a manoeuvre, the ground clearance check and the
+  vehicle legend. They are for rigid vehicles.
 
 ### Conflicts with kerbs, walls and columns
 

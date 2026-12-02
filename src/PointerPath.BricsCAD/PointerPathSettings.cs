@@ -64,7 +64,7 @@ namespace PointerPath.BricsCAD
 
         /// <summary>
         /// Keeps the Drive dialog's choices in <paramref name="conventions"/> (vehicle, conflict
-        /// check, wheels, units) as the ones to start from next time. They go in the user's
+        /// check, wheels, reverse entry, units) as the ones to start from next time. They go in the user's
         /// settings.json, not in turn-paths.json: that file, which may be a shared one, stays the
         /// vehicles and the office's standards.
         /// </summary>
@@ -75,6 +75,7 @@ namespace PointerPath.BricsCAD
             last.Vehicle = conventions.DefaultVehicle;
             last.DetectConflicts = conventions.CheckConflicts;
             last.TurnWheelsWhenStationary = conventions.DriveTurnWheelsWhenStationary;
+            last.ReverseEntry = conventions.DriveReverseEntry;
             last.DrawingUnits = conventions.DrawingUnits;
             settings.Save();
         }
@@ -233,16 +234,9 @@ namespace PointerPath.BricsCAD
                               "Paths drawn before will change when edited. Save as defaults in the dialog to keep the correction.");
                 }
 
-                // Vehicles with trailers are switched off for now.
-                List<string> towing = conventions.RemoveVehiclesWithTrailers();
-                if (towing.Count > 0)
-                {
-                    notes.Add($"vehicles with trailers are switched off for now, so {string.Join(", ", towing)} {(towing.Count == 1 ? "is" : "are")} not offered.");
-                }
-
                 if (conventions.Vehicles.Count == 0)
                 {
-                    error = $"{path} has no vehicles without trailers";
+                    error = $"{path} has no vehicles";
                     return null;
                 }
 
@@ -278,6 +272,9 @@ namespace PointerPath.BricsCAD
 
         public bool? TurnWheelsWhenStationary { get; set; }
 
+        /// <summary>Drive, vehicles with trailers: reverse in as AS 2890.2 does.</summary>
+        public bool? ReverseEntry { get; set; }
+
         /// <summary>The layers a drive is checked against, as set in Conflict settings.</summary>
         public List<string>? ConflictLayers { get; set; }
 
@@ -311,6 +308,7 @@ namespace PointerPath.BricsCAD
 
             c.CheckConflicts = DetectConflicts ?? c.CheckConflicts;
             c.DriveTurnWheelsWhenStationary = TurnWheelsWhenStationary ?? c.DriveTurnWheelsWhenStationary;
+            c.DriveReverseEntry = ReverseEntry ?? c.DriveReverseEntry;
             if (ConflictLayers != null && ConflictLayers.Count > 0)
             {
                 c.ObstructionLayers = ConflictLayers.ToList();

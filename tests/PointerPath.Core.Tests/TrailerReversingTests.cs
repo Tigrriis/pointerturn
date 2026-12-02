@@ -16,13 +16,8 @@ namespace PointerPath.Core.Tests
     /// </summary>
     public class TrailerReversingTests
     {
-        /// <summary>The shipped vehicles, and the combinations held back from them while trailers are switched off.</summary>
-        private static TurnPathConventions Conventions()
-        {
-            TurnPathConventions c = TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "turn-paths.json"));
-            c.AddMissingVehicles(TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "articulated-vehicles.json")));
-            return c;
-        }
+        /// <summary>The shipped vehicles.</summary>
+        private static TurnPathConventions Conventions() => TurnPathConventions.Load(Path.Combine(AppContext.BaseDirectory, "turn-paths.json"));
 
         private static DesignVehicle Semi() => Conventions().Vehicle("Semi 19 m");
 
@@ -280,6 +275,71 @@ namespace PointerPath.Core.Tests
             leg.Request.Tolerance = 0.005;
             TurnPathResult preview = TurnPathSimulator.Simulate(leg.Request);
             Assert.True(Dist(preview.Trailers[0].Poses[preview.Poses.Count - 1].RearAxle, dock) < 0.05);
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(-1)]
+        public void TheAVReversesInAsTheStandardDoes(int side)
+        {
+            // AS 2890.2 Figure 5.10, Position 1 at 0 degrees: the AV stopped square across the dock,
+            // its front 30 m along and 20.3 m out from the bay (side -1: the mirror image).
+            DesignVehicle v = Conventions().Vehicle("AV");
+            double heading = side > 0 ? 0 : Math.PI;
+            var front = new Point2(side * 30, 20.3);
+            double back = v.FrontOverhang + v.Wheelbase;
+            var start = new VehiclePose(new Point2(front.X - back * Math.Cos(heading), front.Y - back * Math.Sin(heading)), heading);
+            var dock = new Point2(0, v.Trailers[0].RearOverhang);   // the back of the trailer at the dock face
+
+            TurnPathBuilder.DriveLeg leg = TurnPathBuilder.ReverseEntry(v, start, null, dock, Math.PI / 2, v.MinTurnRadius)!;
+            Assert.True(leg.Reverse);
+            Assert.True(leg.TrailersOutDeg < 0.1);
+
+            // Back a little, full lock one way to jack the trailer (Position 2), full opposite lock
+            // until in line (Position 3), then straight in (Position 4).
+            Assert.Equal(4, leg.Moves.Count);
+            Assert.StartsWith(side > 0 ? "turn left" : "turn right", leg.Moves[1]);
+            Assert.StartsWith(side > 0 ? "turn right" : "turn left", leg.Moves[2]);
+            var jack = (ArcSegment)leg.Request.Path.Segments[1];
+            var catchUp = (ArcSegment)leg.Request.Path.Segments[2];
+            Assert.Equal(v.RearAxleRadius(v.MinTurnRadius), jack.Radius, 9);       // full lock, not the planner's 0.85
+            Assert.Equal(v.RearAxleRadius(v.MinTurnRadius), catchUp.Radius, 9);
+            Assert.InRange(Math.Abs(jack.Sweep) * 180 / Math.PI, 35, 41);
+            Assert.InRange(Math.Abs(catchUp.Sweep) * 180 / Math.PI, 125, 131);
+
+            TurnPathResult r = TurnPathSimulator.Simulate(leg.Request);
+            int last = r.Poses.Count - 1;
+            VehiclePose tail = r.Trailers[0].Poses[last];
+            Assert.True(Dist(tail.RearAxle, dock) < 0.01, $"{Dist(tail.RearAxle, dock)} m from the dock");
+            Assert.True(AngleDiff(tail.Heading, Math.PI / 2) < 0.002);
+            Assert.True(AngleDiff(r.Poses[last].Heading, Math.PI / 2) < 0.002);
+            Assert.True(r.MaxPathDeviation < 0.02);
+            Assert.InRange(r.MaxArticulationDeg, 48, 54);
+            Assert.Empty(r.Warnings);
+
+            // The ordinary planner keeps steering in hand, so it can't do it from here; with
+            // reverse entry on, Drive can.
+            Assert.Null(TurnPathBuilder.ReverseTowed(v, start, null, dock, Math.PI / 2, v.MinTurnRadius));
+            TurnPathBuilder.DriveLeg viaDrive = ManoeuvrePlanner.Leg(v, start, new DriveStop { Point = new[] { dock.X, dock.Y }, HeadingDeg = 90 }, v.MinTurnRadius,
+                TurnPathBuilder.DriveTurns.Arc, reverseEntry: true)!;
+            Assert.Equal(leg.Moves, viaDrive.Moves);
+
+            // A few metres closer there's no room even at full lock.
+            var closer = new VehiclePose(new Point2(start.RearAxle.X - side * 4, start.RearAxle.Y), heading);
+            Assert.Null(TurnPathBuilder.ReverseEntry(v, closer, null, dock, Math.PI / 2, v.MinTurnRadius));
+        }
+
+        [Fact]
+        public void ReverseEntryIsForVehiclesWithTrailers()
+        {
+            Assert.Throws<ArgumentException>(() => TurnPathBuilder.ReverseEntry(DesignVehicle.B99, new VehiclePose(new Point2(0, 0), 0), null, new Point2(-10, -10), Math.PI / 2, 6.3));
+
+            // A rigid vehicle ignores the option.
+            DesignVehicle hrv = Conventions().Vehicle("HRV");
+            var stop = new DriveStop { Point = new[] { -15.0, -15 }, HeadingDeg = 90 };
+            var start = new VehiclePose(new Point2(0, 0), 0);
+            Assert.Equal(ManoeuvrePlanner.Leg(hrv, start, stop, 12.5, TurnPathBuilder.DriveTurns.Arc)!.Moves,
+                         ManoeuvrePlanner.Leg(hrv, start, stop, 12.5, TurnPathBuilder.DriveTurns.Arc, reverseEntry: true)!.Moves);
         }
 
         private static bool Inside(List<Point2> polygon, Point2 p)

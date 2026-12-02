@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 52" width="152" height="52">
+  <title>AV articulated vehicle</title>
+  <defs>
+    <mask id="vehicle-av" maskUnits="userSpaceOnUse" x="0" y="0" width="152" height="52">
+      <path fill="#fff" d="M2.5 38.5 Q2.5 37 4 37 L148.5 37 Q150 37 150 38.5 L150 41 Q150 42.5 148.5 42.5 L4 42.5 Q2.5 42.5 2.5 41 Z"/>
+      <path fill="#fff" d="M1 4 Q1 2 3 2 L111 2 Q113 2 113 4 L113 36.5 Q113 38.5 111 38.5 L3 38.5 Q1 38.5 1 36.5 Z"/>
+      <circle fill="#000" cx="10" cy="44" r="8.2"/>
+      <circle fill="#fff" cx="10" cy="44" r="6"/>
+      <circle fill="#000" cx="10" cy="44" r="2.52"/>
+      <circle fill="#000" cx="25" cy="44" r="8.2"/>
+      <circle fill="#fff" cx="25" cy="44" r="6"/>
+      <circle fill="#000" cx="25" cy="44" r="2.52"/>
+      <circle fill="#000" cx="40" cy="44" r="8.2"/>
+      <circle fill="#fff" cx="40" cy="44" r="6"/>
+      <circle fill="#000" cx="40" cy="44" r="2.52"/>
+      <path fill="#fff" d="M121.5 42.5 Q120 42.5 120 41 L120 13.5 Q120 10.5 123 10.5 L136 10.5 Q140 10.5 142.3 13.76 L147.5 21.06 Q148.5 22.5 149.8 23.75 L149.8 23.75 Q151 25 151 26.77 L151 40 Q151 42.5 148.5 42.5 Z"/>
+      <path fill="#000" d="M117.8 12.5 L120 12.5 L120 42.5 L117.8 42.5 Z"/>
+      <path fill="#000" d="M128.5 15.4 Q128.5 14 129.9 14 L137.2 14 Q138.6 14 139.4 15.15 L144 21.75 Q144.8 22.9 143.4 22.9 L129.9 22.9 Q128.5 22.9 128.5 21.5 Z"/>
+      <path fill="#000" d="M148.2 31.8 Q148.2 31 149 31 L150.2 31 Q151 31 151 31.8 L151 33.7 Q151 34.5 150.2 34.5 L149 34.5 Q148.2 34.5 148.2 33.7 Z"/>
+      <circle fill="#000" cx="136" cy="44" r="8.2"/>
+      <circle fill="#fff" cx="136" cy="44" r="6"/>
+      <circle fill="#000" cx="136" cy="44" r="2.52"/>
+      <circle fill="#000" cx="105" cy="44" r="8.2"/>
+      <circle fill="#fff" cx="105" cy="44" r="6"/>
+      <circle fill="#000" cx="105" cy="44" r="2.52"/>
+      <circle fill="#000" cx="90" cy="44" r="8.2"/>
+      <circle fill="#fff" cx="90" cy="44" r="6"/>
+      <circle fill="#000" cx="90" cy="44" r="2.52"/>
+    </mask>
+  </defs>
+  <rect width="152" height="52" fill="#111A22" mask="url(#vehicle-av)"/>
+</svg>
