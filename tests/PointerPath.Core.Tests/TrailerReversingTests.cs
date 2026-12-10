@@ -330,6 +330,24 @@ namespace PointerPath.Core.Tests
         }
 
         [Fact]
+        public void ABDoubleWithReverseEntryOnStillGetsToTheDock()
+        {
+            // One swing can't set both couplings of a B-double: reverse entry gives way to the ordinary reverse,
+            // not a path that ends metres off the dock.
+            DesignVehicle v = Conventions().Vehicle("B-double 26 m");
+            var start = new VehiclePose(new Point2(60 - v.FrontOverhang - v.Wheelbase, 40), 0);
+            var dock = new Point2(0, v.Trailers[0].RearOverhang);
+            Assert.Null(TurnPathBuilder.ReverseEntry(v, start, null, dock, Math.PI / 2, v.MinTurnRadius));
+
+            TurnPathBuilder.DriveLeg leg = ManoeuvrePlanner.Leg(v, start, new DriveStop { Point = new[] { dock.X, dock.Y }, HeadingDeg = 90 }, v.MinTurnRadius,
+                TurnPathBuilder.DriveTurns.Arc, reverseEntry: true)!;
+            TurnPathResult r = TurnPathSimulator.Simulate(leg.Request);
+            VehiclePose tail = r.Trailers[1].Poses[r.Poses.Count - 1];
+            Assert.True(Dist(tail.RearAxle, dock) < 0.05, $"{Dist(tail.RearAxle, dock)} m from the dock");
+            Assert.Empty(r.Warnings);
+        }
+
+        [Fact]
         public void ReverseEntryIsForVehiclesWithTrailers()
         {
             Assert.Throws<ArgumentException>(() => TurnPathBuilder.ReverseEntry(DesignVehicle.B99, new VehiclePose(new Point2(0, 0), 0), null, new Point2(-10, -10), Math.PI / 2, 6.3));
