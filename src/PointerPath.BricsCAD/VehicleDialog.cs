@@ -25,8 +25,7 @@ namespace PointerPath.BricsCAD
     {
         /// <summary>
         /// The vehicles offered, by their name in turn-paths.json; each card shows the name and the
-        /// vehicle's length. Later, once trailers are switched back on: the 19 m articulated
-        /// vehicle, the A-double and the B-double, as a second row.
+        /// vehicle's length. The rigid vehicles fill the first row, the ones with trailers the second.
         /// </summary>
         private static readonly string[] Offered = { "B85", "B99", "SRV", "MRV", "HRV", "AV", "Semi 19 m", "B-double 25 m", "B-double 26 m" };
 

@@ -915,6 +915,18 @@ namespace PointerPath.Core.Vehicles
                 return (last, Math.Sqrt(sum));
             }
 
+            // The swing only sets the last coupling: with more trailers the others start a fraction of a
+            // degree out, which reversing grows into metres at the dock. Keep only a route that gets there.
+            bool Lands(Route route)
+            {
+                List<VehiclePose> tail = TurnPathSimulator.Simulate(new TurnPathRequest
+                {
+                    Vehicle = v, Path = route.Path(), Reference = v.RearAxleCentre, Reverse = true, InitialHeading = start.Heading, InitialTrailerHeadings = facing, TurnRadius = radius,
+                }).Trailers[v.Trailers.Count - 1].Poses;
+                Point2 end = tail[tail.Count - 1].RearAxle;
+                return Math.Sqrt((end.X - target.X) * (end.X - target.X) + (end.Y - target.Y) * (end.Y - target.Y)) < 0.05;
+            }
+
             Route? best = null;
             double bestMiss = double.MaxValue;
             const int Steps = 60;
@@ -950,7 +962,7 @@ namespace PointerPath.Core.Vehicles
 
                         Route? found = Plan(side, (lo + hi) / 2);
                         double all = Miss(found).All;
-                        if (found != null && all <= MaxTrailersOutDeg * Math.PI / 180 && (best == null || found.Length < best.Length))
+                        if (found != null && all <= MaxTrailersOutDeg * Math.PI / 180 && (best == null || found.Length < best.Length) && Lands(found))
                         {
                             best = found;
                             bestMiss = all;
